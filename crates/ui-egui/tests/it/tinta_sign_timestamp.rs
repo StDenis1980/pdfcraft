@@ -3,9 +3,12 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::support;
+use crate::support::AppHarness as _;
+use craft::host::{Picked, ScriptedFiles};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use pdfcraft_engine::sign::{self, DigitalId, Name, PrivateKey, Time, der};
@@ -25,12 +28,14 @@ fn until_signed(h: &mut Harness<'_, PdfCraftApp>) {
 
 /// A harness with the fixture open, saving signed files to `out`.
 fn harness(out: &std::path::Path) -> Harness<'static, PdfCraftApp> {
-    let save = out.to_string_lossy().into_owned();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.open_bytes("form.pdf", None, FIXTURE.to_vec()).expect("opens");
-        app.save_override = Some(save);
+    // The save picker answers `out` each time it is asked.
+    let out = out.to_path_buf();
+    let files = Arc::new(ScriptedFiles::answering(std::iter::repeat_with(move || Picked::Paths(vec![out.clone()])).take(4)));
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+        support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::control::app_with_files(files);
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        app.open_bytes(&egui::Context::default(), "form.pdf", None, FIXTURE.to_vec()).expect("opens");
         app
     });
     h.run_steps(6);
@@ -40,7 +45,7 @@ fn harness(out: &std::path::Path) -> Harness<'static, PdfCraftApp> {
 /// Go through Certify (invisible) up to the Sign as step with the test ID, a timestamp from
 /// `url`, and press Sign.
 fn sign_with_server(h: &mut Harness<'static, PdfCraftApp>, url: &str) {
-    assert!(h.state_mut().execute("sign.certify_invisible"));
+    assert!(h.execute("sign.certify_invisible"));
     h.run_steps(2);
     {
         let d = h.state_mut().sign_draft.as_mut().unwrap();
@@ -149,17 +154,9 @@ fn signing_with_a_timestamp_server_embeds_its_token_and_remembers_it() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let out = dir.join("signed.pdf");
-    let save = out.to_string_lossy().into_owned();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
-        let mut app = PdfCraftApp::new();
-        app.set_option("language", "en").unwrap();
-        app.open_bytes("form.pdf", None, FIXTURE.to_vec()).expect("opens");
-        app.save_override = Some(save);
-        app
-    });
-    h.run_steps(6);
+    let mut h = harness(&out);
     let url = tsa_server();
-    assert!(h.state_mut().execute("sign.certify_invisible"));
+    assert!(h.execute("sign.certify_invisible"));
     h.run_steps(2);
     {
         let d = h.state_mut().sign_draft.as_mut().unwrap();
@@ -193,9 +190,9 @@ fn signing_with_a_timestamp_server_embeds_its_token_and_remembers_it() {
     assert!(saved.windows(b"ETSI.CAdES.detached".len()).any(|w| w == b"ETSI.CAdES.detached"));
     // Remembered for the next signing, and with the preferences.
     assert!(s.sign_timestamp.on && s.sign_timestamp.url == url);
-    let prefs = s.persist();
-    let mut fresh = PdfCraftApp::new();
-    fresh.restore(&prefs);
+    let prefs = s.settings_snapshot();
+    let mut fresh = crate::control::new_app();
+    fresh.apply_settings(&prefs);
     assert_eq!(fresh.sign_timestamp, s.sign_timestamp);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -211,7 +208,7 @@ fn an_unreachable_timestamp_server_leaves_the_document_unsigned() {
     sign_with_server(&mut h, &format!("http://127.0.0.1:{port}/"));
     until_signed(&mut h);
     let s = h.state();
-    let error = s.toast.as_ref().map(|t| t.0.clone()).unwrap_or_default();
+    let error = support::shown_notice(&h).unwrap_or_default();
     assert!(error.contains("could not be reached"), "{error:?}");
     assert!(!out.exists(), "nothing is written");
     assert!(!s.session.get(s.views[0].id).unwrap().signatures.iter().any(|x| x.signed));
@@ -266,7 +263,7 @@ fn an_edit_made_while_waiting_for_the_timestamp_is_kept() {
     let _ = reply.send(());
     until_signed(&mut h);
     let s = h.state();
-    let notice = s.toast.as_ref().map(|t| t.0.clone()).unwrap_or_default();
+    let notice = support::shown_notice(&h).unwrap_or_default();
     assert!(notice.contains("changed while it was being signed"), "{notice:?}");
     assert!(!out.exists(), "the signed earlier state is not saved");
     let doc = s.session.get(s.views[0].id).unwrap();
