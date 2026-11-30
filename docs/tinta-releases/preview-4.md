@@ -2,7 +2,7 @@
 
 > **Status:** 2026-11-17 · draft for the Preview 4 release (10 December 2026), version 0.21.1, with
 > the 16 November upstream sync · **Revision history:** 2026-11-16 created (changes from Preview 3,
-> 12 November, to #58); 2026-11-17 added the Tinta Office look (#60). Updated at each weekly sync until the freeze on 7 December.
+> 12 November, to #58); 2026-11-17 added the Tinta Office look (#60). Updated at each weekly sync until the freeze on 7 December; 2026-11-30 added the What's new window, Share Tinta Office and the fixes from testing the freeze build.
 
 Release notes for the GitHub release and the site, in Spanish, Ukrainian and English. Changes since
 Preview 3 (v0.18.1, 12 November 2026). Before publishing: build the Windows installers of all five
@@ -30,6 +30,9 @@ Novedades:
 - **Aspecto de Tinta Office:** los colores y la forma de los controles de Tinta Correo (gris suave
   con un toque rojo, esquinas más redondas), en claro y oscuro; una opción en Preferencias › Apariencia vuelve al aspecto clásico.
 - Del proyecto original (PdfCraft): muchas correcciones de formularios, firmas, impresión y modelos 3D.
+- **Novedades:** una ventana con lo nuevo de esta versión se abre la primera vez que inicia el programa, y
+  después cuando quiera desde Novedades.
+- **Compartir Tinta Office:** copia el enlace del sitio web para enviarlo a quien quiera probarla.
 
 Limitaciones conocidas: la conversión de Word, Excel y PowerPoint depende de Tinta Texto, Calculo y
 Presenta (todavía en vista previa); el OCR no lee bien sellos oscuros o de color sobre el texto ni
@@ -56,6 +59,9 @@ fondos de guilloche; no hay firma con DNIe ni tarjeta todavía.
 - **Вигляд Tinta Office:** кольори й форма елементів як у Tinta Correo (м'який сірий з червоним
   відтінком, заокругленіші кути), у світлій і темній темі; перемикач у налаштуваннях (Вигляд) повертає класичний вигляд.
 - З основного проєкту (PdfCraft): багато виправлень форм, підписів, друку і 3D-моделей.
+- **«Що нового»:** вікно з новим у цій версії відкривається під час першого запуску, а далі — коли
+  захочете, командою «Що нового».
+- **Поділитися Tinta Office:** копіює посилання на сайт, щоб надіслати його тим, хто хоче спробувати.
 
 Відомі обмеження: перетворення Word, Excel і PowerPoint залежить від Tinta Texto, Calculo й
 Presenta (теж попередні версії); OCR погано читає темні чи кольорові штампи поверх тексту та
@@ -82,6 +88,9 @@ What's new:
 - **Tinta Office look:** Tinta Correo's colours and control shapes (soft grey with a touch of red,
   rounder corners), light and dark; an option in Preferences › Appearance switches back to the classic look.
 - From the original project (PdfCraft): many fixes to forms, signatures, printing and 3D models.
+- **What's new:** a window with what is new in this version opens the first time the app starts, and
+  any time after from What's new.
+- **Share Tinta Office** copies the website's link, to send to anyone who would like to try it.
 
 Known limits: Word, Excel and PowerPoint conversion depends on Tinta Texto, Calculo and Presenta
 (previews too); OCR reads poorly under dark or coloured stamps and on guilloche backgrounds; no
