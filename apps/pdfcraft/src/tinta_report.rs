@@ -514,7 +514,11 @@ mod tests {
         assert_eq!(parse_conf(""), None);
         assert_eq!(config_dirs(None), [PathBuf::from("/etc/xdg")]);
         assert_eq!(config_dirs(Some(std::ffi::OsStr::new(""))), [PathBuf::from("/etc/xdg")]);
-        assert_eq!(config_dirs(Some(std::ffi::OsStr::new("relative:/usr/etc/xdg"))), [PathBuf::from("/usr/etc/xdg")]);
+        // The platform's separator and an absolute path of the platform: on Windows the separator
+        // is `;` and `/usr/etc/xdg` has no drive, so it is not absolute there.
+        let absolute = PathBuf::from(if cfg!(windows) { r"C:\xdg" } else { "/usr/etc/xdg" });
+        let var = std::env::join_paths([PathBuf::from("relative"), absolute.clone()]).unwrap();
+        assert_eq!(config_dirs(Some(&var)), [absolute]);
 
         let root = std::env::temp_dir().join(format!("tinta-system-reports-{}", std::process::id()));
         let (first, second) = (root.join("a"), root.join("b"));

@@ -47,24 +47,36 @@ pub(crate) fn services_asking(update_source: Option<craft::update::updater::Chec
 
 /// An app on `host`.
 pub(crate) fn app_on(host: Host) -> PdfCraftApp {
-    PdfCraftApp::with_host(Arc::new(host), services())
+    let mut app = PdfCraftApp::with_host(Arc::new(host), services());
+    // The tests read English labels: the interface language is pinned, or a machine whose system
+    // language is another one (a Spanish Windows) draws them translated.
+    app.set_option(&egui::Context::default(), "language", "en").expect("English is offered");
+    app
+}
+
+/// The interface catalogs with numbers in an English-format region, whatever the machine's region is:
+/// on a Spanish Windows "62.5" would otherwise read as 625 (the comma is the decimal separator there).
+pub(crate) fn english_catalogs() -> Arc<craft_i18n::I18n> {
+    let catalogs = pdfcraft_ui_egui::i18n::host_catalogs();
+    catalogs.set_format(craft_i18n::Format::new(&craft_i18n::Region::from_tag("en-US"), craft_i18n::Digits::Latin));
+    catalogs
 }
 
 /// An app on the default host: threads run its jobs and every picker answers Cancelled.
 pub(crate) fn new_app() -> PdfCraftApp {
-    app_on(Host::builder(info()).i18n(pdfcraft_ui_egui::i18n::host_catalogs()).build())
+    app_on(Host::builder(info()).i18n(english_catalogs()).build())
 }
 
 /// An app whose pickers answer from `files`.
 pub(crate) fn app_with_files(files: Arc<ScriptedFiles>) -> PdfCraftApp {
-    app_on(Host::builder(info()).files(files).build())
+    app_on(Host::builder(info()).i18n(english_catalogs()).files(files).build())
 }
 
 /// An app whose background jobs wait until the test runs them (`jobs.run_all()`), so a request that
 /// starts one is answered `pending` until then.
 pub(crate) fn app_with_manual_jobs() -> (PdfCraftApp, Arc<ManualJobs>) {
     let jobs = Arc::new(ManualJobs::new());
-    (app_on(Host::builder(info()).jobs(jobs.clone()).build()), jobs)
+    (app_on(Host::builder(info()).i18n(english_catalogs()).jobs(jobs.clone()).build()), jobs)
 }
 
 /// Sends a request without waiting; its answer arrives on the returned receiver once a frame has

@@ -35,7 +35,9 @@ pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut Ui) {
     // Taken once, in the pass that shows the field, also while the field is not focused.
     let reselect = std::mem::take(&mut view.page_input_reselect);
     let input_id = view.page_input_id();
-    let (field_rect, _) = ui.allocate_exact_size(field_size, egui::Sense::hover());
+    // Page labels are words as well as numbers ("Cover", "xii"): the box takes the rail's full
+    // width, as the zoom box below does, rather than an icon button's.
+    let (field_rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width().max(field_size.x), field_size.y), egui::Sense::hover());
     let edit = TextField::new("Current page", Bind::bound(&mut view.page_input))
         .id(input_id)
         .select_on_focus()
@@ -44,6 +46,10 @@ pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut Ui) {
         .show_at(ui, field_rect);
     if !edit.events.is_empty() {
         view.page_input_draft = true;
+    }
+    // A long label ("Cover", "Appendix") is still cut at the rail's width: the box names it in full on hover.
+    if let Some(long) = labels.get(current).filter(|l| l.chars().count() > 3) {
+        edit.response.clone().on_hover_text(long.as_str());
     }
     if edit.submitted {
         let typed = view.page_input.clone();
