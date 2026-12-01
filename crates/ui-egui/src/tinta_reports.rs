@@ -7,6 +7,8 @@
 //! (`apps/pdfcraft/src/tinta_report.rs`: writing, scrubbing and sending to
 //! report.tintaoffice.com); without hooks (upstream builds, tests, the web) nothing asks or sends.
 
+use craft::ui::choice::Checkbox;
+use craft::ui::contract::{Bind, Props as _, Show as _};
 use egui::{RichText, Ui};
 
 use crate::PdfCraftApp;
@@ -101,6 +103,8 @@ pub(crate) const RIGHTS: &str = "Reports go to Tinta Office (report.tintaoffice.
 pub(crate) const YES: &str = "Yes, send reports";
 pub(crate) const NO: &str = "No";
 pub(crate) const SECTION: &str = "Error reports";
+/// The Preferences page that holds [`preferences_section`].
+pub(crate) const PAGE: &str = "tinta.reports";
 pub(crate) const CHECKBOX: &str = "Send error reports automatically";
 pub(crate) const ID: &str = "Installation id: {id}";
 pub(crate) const FORGET: &str = "Delete my reports from the server";
@@ -134,10 +138,8 @@ pub(crate) fn first_start(app: &mut PdfCraftApp, ctx: &egui::Context) {
 /// The section in Preferences.
 pub(crate) fn preferences_section(ui: &mut Ui, app: &mut PdfCraftApp) {
     let Some(dir) = app.tinta_hooks.as_ref().map(|h| h.dir.clone()) else { return };
-    ui.add_space(8.0);
-    ui.label(RichText::new(tl!(SECTION)).strong());
     let mut on = app.tinta_reports.consent == Some(true);
-    if ui.add(crate::widgets::checkbox(&mut on, tl!(CHECKBOX))).changed() {
+    if Checkbox::new(Bind::bound(&mut on)).label(tl!(CHECKBOX)).show(ui).events.committed().is_some() {
         app.tinta_reports.consent = Some(on);
     }
     ui.label(RichText::new(tl!(WHAT)).small().weak());
@@ -184,13 +186,15 @@ mod tests {
             },
             app,
         );
+        // The preferences row is the framework's check box, which draws with its runtime.
+        PdfCraftApp::install_runtime(&h.ctx);
         h.run_steps(2);
         h
     }
 
     #[test]
     fn the_first_start_asks_once_and_never_without_hooks() {
-        let mut app = PdfCraftApp::new();
+        let mut app = PdfCraftApp::for_unit_tests();
         app.tinta_hooks = Some(hooks());
         let mut h = harness(app, false);
         let _ = h.get_by_label(TITLE);
@@ -198,13 +202,13 @@ mod tests {
         h.run_steps(2);
         assert_eq!(h.state().tinta_reports.consent, Some(true));
         assert!(h.query_by_label(TITLE).is_none());
-        let h = harness(PdfCraftApp::new(), false);
+        let h = harness(PdfCraftApp::for_unit_tests(), false);
         assert!(h.query_by_label(TITLE).is_none());
     }
 
     #[test]
     fn preferences_turn_reports_off_and_ask_for_deletion() {
-        let mut app = PdfCraftApp::new();
+        let mut app = PdfCraftApp::for_unit_tests();
         app.tinta_hooks = Some(hooks());
         app.tinta_reports = ReportsPrefs { consent: Some(true), install_id: "0f8fad5b-d9cb-469f-a165-70867728950e".into(), forget_pending: None };
         let mut h = harness(app, true);
@@ -220,10 +224,10 @@ mod tests {
 
     #[test]
     fn the_choice_survives_a_restart_and_bad_values_read_as_not_asked() {
-        let mut app = PdfCraftApp::new();
+        let mut app = PdfCraftApp::for_unit_tests();
         app.tinta_reports = ReportsPrefs { consent: Some(false), install_id: "0f8fad5b-d9cb-469f-a165-70867728950e".into(), forget_pending: None };
-        let mut b = PdfCraftApp::new();
-        b.restore(&app.persist());
+        let mut b = PdfCraftApp::for_unit_tests();
+        b.apply_settings(&app.settings_snapshot());
         assert_eq!(b.tinta_reports, app.tinta_reports);
         let bad = ReportsPrefs::from_json(&serde_json::json!({"consent": "yes", "install_id": "../x", "forget_pending": 3}));
         assert_eq!(bad, ReportsPrefs::default());

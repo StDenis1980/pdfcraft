@@ -1,0 +1,72 @@
+{
+  "schema": "craft-design-theme",
+  "schema_version": 1,
+  "id": "tinta.pdf",
+  "name": "Tinta PDF",
+  "version": 1,
+  "variants": "both",
+  "contrast_intent": "standard",
+  "seeds": {
+    "accent": "#a8352a",
+    "neutral": "#f3f0ef",
+    "status": {
+      "bad": "#c0392b",
+      "good": "#3f7d3a",
+      "info": "#a8352a",
+      "warn": "#b26a00"
+    }
+  },
+  "shape": {
+    "button_radius": 8.0,
+    "radius_offset": {
+      "control": 2.0,
+      "surface": 4.0,
+      "window": 4.0
+    },
+    "wells": "round"
+  },
+  "light": {
+    "accent.solid": "#a8352a",
+    "accent.strong": "#962e24",
+    "accent.text": "#962e24",
+    "accent.soft": "#f4e5e3",
+    "line.border": "#d1cdce",
+    "line.divider": "#e6e1e0",
+    "line.focus": "#a8352a",
+    "state.hover": "#ecdfdd",
+    "state.pressed": "#e6cecc",
+    "state.selected": "#f4e5e3",
+    "surface.background": "#f3f0ef",
+    "surface.chrome": "#f2e3e1",
+    "surface.canvas": "#e8e6e5",
+    "surface.panel": "#ffffff",
+    "surface.raised": "#ffffff",
+    "surface.sunken": "#ffffff",
+    "text.normal": "#1f2430",
+    "text.muted": "#5c5e66",
+    "text.faint": "#62646b",
+    "text.on_accent": "#ffffff"
+  },
+  "dark": {
+    "accent.solid": "#e57a6c",
+    "accent.strong": "#f2a095",
+    "accent.text": "#f2a095",
+    "accent.soft": "#4f3735",
+    "line.border": "#56504f",
+    "line.divider": "#453e3e",
+    "line.focus": "#e57a6c",
+    "state.hover": "#3d2926",
+    "state.pressed": "#51322f",
+    "state.selected": "#533836",
+    "surface.background": "#1d1919",
+    "surface.chrome": "#2b1e1d",
+    "surface.canvas": "#141212",
+    "surface.panel": "#2a2627",
+    "surface.raised": "#2a2627",
+    "surface.sunken": "#242020",
+    "text.normal": "#ece8df",
+    "text.muted": "#b8b3b0",
+    "text.faint": "#b2adaa",
+    "text.on_accent": "#1d1919"
+  }
+}
