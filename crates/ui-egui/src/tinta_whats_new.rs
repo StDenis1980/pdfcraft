@@ -1,11 +1,11 @@
-//! Tinta Office: the "What's new in Preview 4" window. The desktop app turns it on with its
+//! Tinta Office: the "What's new in Preview 5" window. The desktop app turns it on with its
 //! settings folder ([`enable`]); it then opens by itself once, the first time this release starts
 //! (a small file in that folder remembers it, [`SEEN_FILE`]), and again whenever the What's new
 //! command asks ([`request`]). Close, Esc or a click outside closes it. Without [`enable`]
 //! (upstream's builds, tests, the web, the command line) it never opens, and the command says so.
 //!
 //! The same file lives in all five Tinta apps, each with its own list, written from that app's
-//! release notes (`docs/tinta-releases/preview-4.md`). Its strings are translated here, not in the
+//! release notes (`docs/tinta-releases/`). Its strings are translated here, not in the
 //! shared catalogues, so syncing with upstream never conflicts: the list in Spanish and Ukrainian,
 //! as the notes are (Catalan, Galician and Basque read the Spanish list), the title and buttons in
 //! every interface language Tinta ships; anything else reads English.
@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use egui::{Align, Color32, CornerRadius, FontId, Frame, Id, Layout, Margin, RichText, Sense, Stroke, pos2, vec2};
 
 /// The release this list describes. A later release's list opens by itself once again.
-pub const RELEASE: &str = "preview-4";
+pub const RELEASE: &str = "preview-5";
 /// In the settings folder: the release whose list already opened by itself.
 pub const SEEN_FILE: &str = "tinta-whats-new.txt";
 /// The app the list is about.
@@ -329,18 +329,19 @@ fn base(lang: &str) -> String {
 const EN: List = List {
     intro: "A test version: work on copies of your documents.",
     items: &[
-        ("Select text across pages", "Select text on several pages in one go, to copy it as one piece."),
-        ("Printing", "The Paper list shows your printer's own sizes, and pages with transparency print correctly on older printer drivers too."),
         (
-            "Forms with scripts",
-            "Open, save and print actions run, as do page actions and their timers; a link that wants to open another document asks first.",
+            "New interface",
+            "Tinta PDF moves to the original project's new interface: tabs like a web browser's, which you can group and pin, and a command palette that finds any command.",
         ),
-        ("Editing text", "Replacing a line keeps its font wherever the font has the characters."),
-        ("Windows", "The installer lets you choose the install folder, and the Explorer menu offers to combine the selected files into one PDF."),
+        ("Selected text", "The actions for selected text are compact icon buttons that open at the end of the selection."),
+        ("Deleting pages", "Tinta PDF asks before it deletes pages."),
+        ("Printing", "Printer's marks and bleed can be printed on the sheets."),
         (
-            "Tinta Office look",
-            "Tinta Correo's colours and control shapes, light and dark; Preferences › Appearance switches back to the classic look.",
+            "Bookmarks and accessibility",
+            "Tinta PDF can suggest an outline of bookmarks for you to review, and automatic tagging marks running headers, footers and page numbers so screen readers skip them.",
         ),
+        ("Forms", "Dynamic XFA forms lay out and run their scripts more faithfully."),
+        ("Linux", "Pinch to zoom works on Wayland touchpads."),
     ],
 };
 
@@ -348,24 +349,19 @@ const EN: List = List {
 const ES: List = List {
     intro: "Versión de prueba: úsela con copias de sus documentos.",
     items: &[
-        ("Seleccionar texto de varias páginas", "Seleccione texto de varias páginas de una vez, para copiarlo seguido."),
         (
-            "Imprimir",
-            "La lista de papel muestra los tamaños propios de su impresora, y las páginas con transparencias se imprimen bien también con controladores de impresora antiguos.",
+            "Nueva interfaz",
+            "Tinta PDF pasa a la nueva interfaz del proyecto original: pestañas como las de un navegador, que se pueden agrupar y fijar, y una paleta de comandos que encuentra cualquier comando.",
         ),
+        ("Texto seleccionado", "Las acciones para el texto seleccionado son botones con iconos compactos que se abren al final de la selección."),
+        ("Eliminar páginas", "Tinta PDF pregunta antes de eliminar páginas."),
+        ("Imprimir", "Se pueden imprimir marcas de impresión y sangrado en las hojas."),
         (
-            "Formularios con guiones",
-            "Se ejecutan las acciones al abrir, guardar e imprimir, las de cada página y sus temporizadores; si un enlace quiere abrir otro documento, se lo pregunta antes.",
+            "Marcadores y accesibilidad",
+            "Tinta PDF puede proponer un esquema de marcadores para que lo revise, y el etiquetado automático marca encabezados, pies y números de página para que los lectores de pantalla los omitan.",
         ),
-        ("Editar texto", "Al sustituir una línea se conserva su tipo de letra siempre que tenga los caracteres."),
-        (
-            "Windows",
-            "El instalador deja elegir la carpeta de instalación, y el menú del Explorador ofrece combinar los archivos seleccionados en un PDF.",
-        ),
-        (
-            "Aspecto de Tinta Office",
-            "Los colores y la forma de los controles de Tinta Correo, en claro y oscuro; Preferencias › Apariencia vuelve al aspecto clásico.",
-        ),
+        ("Formularios", "Los formularios XFA dinámicos se maquetan y ejecutan sus guiones con más fidelidad."),
+        ("Linux", "El gesto de pellizcar para hacer zoom funciona en los paneles táctiles con Wayland."),
     ],
 };
 
@@ -373,22 +369,23 @@ const ES: List = List {
 const UK: List = List {
     intro: "Тестова версія: працюйте з копіями документів.",
     items: &[
-        ("Виділення тексту на кількох сторінках", "Виділяйте текст на кількох сторінках одразу, щоб скопіювати його суцільно."),
-        ("Друк", "У списку паперу — власні розміри вашого принтера, а сторінки з прозорістю правильно друкуються і на старих драйверах принтерів."),
         (
-            "Форми зі скриптами",
-            "Виконуються дії під час відкриття, збереження і друку, дії сторінок і їхні таймери; якщо посилання хоче відкрити інший документ, програма спершу спитає.",
+            "Новий інтерфейс",
+            "Tinta PDF переходить на новий інтерфейс оригінального проєкту: вкладки як у браузері, які можна групувати й закріплювати, і палітра команд, що знаходить будь-яку команду.",
         ),
-        ("Редагування тексту", "Заміна рядка зберігає його шрифт, якщо в ньому є потрібні символи."),
-        ("Windows", "Інсталятор дає вибрати папку встановлення, а меню Провідника пропонує об'єднати вибрані файли в один PDF."),
+        ("Виділений текст", "Дії з виділеним текстом тепер компактні кнопки-значки, що з'являються в кінці виділення."),
+        ("Видалення сторінок", "Tinta PDF питає, перш ніж видалити сторінки."),
+        ("Друк", "На аркушах можна друкувати мітки друкарні й виліт."),
         (
-            "Вигляд Tinta Office",
-            "Кольори й форма елементів як у Tinta Correo, у світлій і темній темі; перемикач у налаштуваннях (Вигляд) повертає класичний вигляд.",
+            "Закладки й доступність",
+            "Tinta PDF може запропонувати структуру закладок, яку ви переглянете, а автоматичне тегування позначає колонтитули й номери сторінок, щоб програми читання з екрана їх пропускали.",
         ),
+        ("Форми", "Динамічні форми XFA точніше розкладаються й виконують свої скрипти."),
+        ("Linux", "Масштабування щипком працює на тачпадах у Wayland."),
     ],
 };
 
-pub const TITLE: &str = "What's new in Preview 4";
+pub const TITLE: &str = "What's new in Preview 5";
 pub const CLOSE: &str = "Close";
 /// The command's name in menus and on buttons.
 pub const MENU: &str = "What's new";
@@ -414,19 +411,19 @@ pub fn tr(lang: &str, text: &'static str) -> &'static str {
 
 /// Each language's translations, in the order of [`STRINGS`].
 const TRANSLATIONS: &[(&str, [&str; 3])] = &[
-    ("es", ["Novedades de la vista previa 4", "Cerrar", "Novedades"]),
-    ("ca", ["Novetats de la vista prèvia 4", "Tanca", "Novetats"]),
-    ("gl", ["Novidades da vista previa 4", "Pechar", "Novidades"]),
-    ("eu", ["4. aurrebistako berrikuntzak", "Itxi", "Berrikuntzak"]),
-    ("uk", ["Що нового в попередній версії 4", "Закрити", "Що нового"]),
-    ("it", ["Novità dell'anteprima 4", "Chiudi", "Novità"]),
-    ("fr", ["Nouveautés de la préversion 4", "Fermer", "Nouveautés"]),
-    ("de", ["Neu in Vorschau 4", "Schließen", "Neuigkeiten"]),
-    ("pl", ["Co nowego w wersji zapoznawczej 4", "Zamknij", "Co nowego"]),
-    ("ro", ["Noutăți în versiunea de previzualizare 4", "Închide", "Noutăți"]),
-    ("cs", ["Novinky v náhledové verzi 4", "Zavřít", "Novinky"]),
-    ("lt", ["Kas naujo 4-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
-    ("pt-pt", ["Novidades da versão de antevisão 4", "Fechar", "Novidades"]),
+    ("es", ["Novedades de la vista previa 5", "Cerrar", "Novedades"]),
+    ("ca", ["Novetats de la vista prèvia 5", "Tanca", "Novetats"]),
+    ("gl", ["Novidades da vista previa 5", "Pechar", "Novidades"]),
+    ("eu", ["5. aurrebistako berrikuntzak", "Itxi", "Berrikuntzak"]),
+    ("uk", ["Що нового в попередній версії 5", "Закрити", "Що нового"]),
+    ("it", ["Novità dell'anteprima 5", "Chiudi", "Novità"]),
+    ("fr", ["Nouveautés de la préversion 5", "Fermer", "Nouveautés"]),
+    ("de", ["Neu in Vorschau 5", "Schließen", "Neuigkeiten"]),
+    ("pl", ["Co nowego w wersji zapoznawczej 5", "Zamknij", "Co nowego"]),
+    ("ro", ["Noutăți în versiunea de previzualizare 5", "Închide", "Noutăți"]),
+    ("cs", ["Novinky v náhledové verzi 5", "Zavřít", "Novinky"]),
+    ("lt", ["Kas naujo 5-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
+    ("pt-pt", ["Novidades da versão de antevisão 5", "Fechar", "Novidades"]),
 ];
 
 #[cfg(test)]
@@ -460,7 +457,7 @@ mod tests {
         assert!(remember(&dir));
         assert!(seen(&dir));
         // An older release's mark: the new list is due again.
-        assert!(std::fs::write(dir.join(SEEN_FILE), "preview-3").is_ok());
+        assert!(std::fs::write(dir.join(SEEN_FILE), "preview-4").is_ok());
         assert!(!seen(&dir));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -480,7 +477,7 @@ mod tests {
 
     #[test]
     fn the_window_draws_in_every_language() {
-        for lang in ["en", "es", "ca-valencia", "gl", "eu", "uk", "it", "fr", "de", "pl", "ro", "cs", "lt", "pt_BR"] {
+        for lang in ["en", "es", "ca-valencia", "gl", "eu", "uk", "it", "fr", "de", "pl", "ro", "cs", "lt", "pt-PT", "pt_BR", "ja"] {
             let ctx = egui::Context::default();
             open(&ctx);
             frame(&ctx, vec![], lang);
