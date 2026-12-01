@@ -16,6 +16,7 @@
     <string>zh-Hant</string>
     <string>cs</string>
     <string>pt-BR</string>
+    <string>pt-PT</string>
     <string>de</string>
     <string>es</string>
     <string>fr</string>
@@ -41,6 +42,7 @@
     <string>sq</string>
     <string>th</string>
     <string>ca</string>
+    <string>ca-valencia</string>
     <string>gl</string>
     <string>eu</string>
     <string>ro</string>
