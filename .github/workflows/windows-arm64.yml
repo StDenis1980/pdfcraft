@@ -10,6 +10,8 @@
 # windows-msi.yml builds and checks the x64 installer.
 name: Windows ARM64
 
+# Nightly on main and on pushes to `release` (dependency and runner-image drift shows up within a
+# day, and always before a release ships), and on PRs that change the Windows packaging itself.
 on:
   workflow_dispatch:
 
