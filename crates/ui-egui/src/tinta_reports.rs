@@ -244,7 +244,7 @@ mod tests {
                 c.next() == Some(lead) && c.next() == Some(s) && c.next().is_some_and(|t| !t.trim().is_empty())
             })
         };
-        for lang in ["es", "ca", "gl", "eu", "uk", "fr", "de", "it", "pl", "pt-br", "ru"] {
+        for lang in ["es", "ca", "ca-valencia", "gl", "eu", "uk", "fr", "de", "it", "pl", "pt-br", "pt-pt", "ru"] {
             let catalogs = crate::i18n::Lang::from_code(lang).map(|l| l.catalog_texts().collect::<Vec<_>>()).unwrap_or_default();
             for s in STRINGS {
                 let found = has_row(rows, lang, s) || catalogs.iter().any(|text| has_row(text, "", s));

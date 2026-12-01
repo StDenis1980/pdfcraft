@@ -63,7 +63,7 @@ const CKB_DAYS: [&str; 7] = ["یەکشەممە", "دووشەممە", "سێشەم
 
 /// The languages month and weekday names can be written in (Preferences ▸ Date format ▸ Language):
 /// the interface languages, in the same order and with the same names.
-pub static DATE_LANGUAGES: [DateLanguage; 38] = [
+pub static DATE_LANGUAGES: [DateLanguage; 40] = [
     DateLanguage {
         code: "en",
         name: "English",
@@ -125,6 +125,16 @@ pub static DATE_LANGUAGES: [DateLanguage; 38] = [
     DateLanguage {
         code: "pt-br",
         name: "Português (Brasil)",
+        months: ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
+        months_with_day: None,
+        months_short: ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"],
+        days: ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"],
+        days_short: ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"],
+    },
+    // Tinta Office: European Portuguese, the same names as Brazilian (lowercase since 1990).
+    DateLanguage {
+        code: "pt-pt",
+        name: "Português (Portugal)",
         months: ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
         months_with_day: None,
         months_short: ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"],
@@ -503,6 +513,30 @@ pub static DATE_LANGUAGES: [DateLanguage; 38] = [
     DateLanguage {
         code: "ca",
         name: "Català",
+        months: ["gener", "febrer", "març", "abril", "maig", "juny", "juliol", "agost", "setembre", "octubre", "novembre", "desembre"],
+        // After a day the month carries its own preposition, elided before a vowel: `7 d'abril`.
+        months_with_day: Some([
+            "de gener",
+            "de febrer",
+            "de març",
+            "d'abril",
+            "de maig",
+            "de juny",
+            "de juliol",
+            "d'agost",
+            "de setembre",
+            "d'octubre",
+            "de novembre",
+            "de desembre",
+        ]),
+        months_short: ["gen.", "febr.", "març", "abr.", "maig", "juny", "jul.", "ag.", "set.", "oct.", "nov.", "des."],
+        days: ["diumenge", "dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte"],
+        days_short: ["dg.", "dl.", "dt.", "dx.", "dj.", "dv.", "ds."],
+    },
+    // Tinta Office: Valencian, the same names as Catalan.
+    DateLanguage {
+        code: "ca-valencia",
+        name: "Valencià",
         months: ["gener", "febrer", "març", "abril", "maig", "juny", "juliol", "agost", "setembre", "octubre", "novembre", "desembre"],
         // After a day the month carries its own preposition, elided before a vowel: `7 d'abril`.
         months_with_day: Some([

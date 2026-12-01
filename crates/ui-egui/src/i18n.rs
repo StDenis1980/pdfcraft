@@ -70,6 +70,7 @@ pub fn english_name_for_code(code: &str) -> &str {
         "zh-hant" => "Traditional Chinese",
         "cs" => "Czech",
         "pt-br" => "Portuguese (Brazil)",
+        "pt-pt" => "Portuguese (Portugal)",
         "de" => "German",
         "es" => "Spanish",
         "fr" => "French",
@@ -96,6 +97,7 @@ pub fn english_name_for_code(code: &str) -> &str {
         "sq" => "Albanian",
         "th" => "Thai",
         "ca" => "Catalan",
+        "ca-valencia" => "Valencian",
         "gl" => "Galician",
         "eu" => "Basque",
         "ro" => "Romanian",
@@ -121,7 +123,7 @@ pub struct LangInfo {
 }
 
 /// How many languages [`LANGUAGES`] lists.
-const LANGUAGE_COUNT: usize = 38;
+const LANGUAGE_COUNT: usize = 40;
 
 /// The languages PdfCraft offers. English first: it is the fallback and the source language.
 pub static LANGUAGES: [LangInfo; LANGUAGE_COUNT] = [
@@ -133,8 +135,11 @@ pub static LANGUAGES: [LangInfo; LANGUAGE_COUNT] = [
     // locales all resolve here (see `candidates`).
     LangInfo { code: "zh-hant", rtl: false },
     LangInfo { code: "cs", rtl: false },
-    // Brazilian Portuguese; `pt`, `pt-BR` and `pt-PT` locales all resolve here (see `candidates`).
+    // Brazilian Portuguese; `pt`, `pt-BR` and other Portuguese locales resolve here (see `candidates`).
     LangInfo { code: "pt-br", rtl: false },
+    // Tinta Office: European Portuguese; `pt-PT` (`pt_PT.UTF-8`) resolves here. Its catalogs are in
+    // the fork's craft-i18n (`locales/pt-pt/`), AI-made and not yet reviewed by a native speaker.
+    LangInfo { code: "pt-pt", rtl: false },
     // German (informal "du"); every `de-*` locale (`de-DE`, `de-AT`, `de-CH` ...) resolves here.
     LangInfo { code: "de", rtl: false },
     // Spanish (European vocabulary); every `es-*` locale (`es-ES`, `es-MX`, `es-419` ...) resolves here.
@@ -192,8 +197,12 @@ pub static LANGUAGES: [LangInfo; LANGUAGE_COUNT] = [
     LangInfo { code: "sq", rtl: false },
     // Thai; every `th-*` locale (`th-TH`, `th_TH.UTF-8`) resolves here. No grammatical plural.
     LangInfo { code: "th", rtl: false },
-    // Catalan; every `ca-*` locale (`ca-ES`, `ca_ES.UTF-8`, `ca_ES@valencia`) resolves here.
+    // Catalan; every `ca-*` locale (`ca-ES`, `ca_ES.UTF-8`, `ca-AD`) resolves here.
     LangInfo { code: "ca", rtl: false },
+    // Tinta Office: Valencian; `ca_ES@valencia`, `ca-ES-valencia` and `ca-valencia` resolve here (see
+    // `candidates`). Its catalogs are in the fork's craft-i18n (`locales/ca-valencia/`), AI-made and
+    // not yet reviewed by a native speaker.
+    LangInfo { code: "ca-valencia", rtl: false },
     // Tinta Office: Galician; every `gl-*` locale (`gl-ES`, `gl_ES.UTF-8`) resolves here. Its
     // PdfCraft catalog is in the fork's craft-i18n (`locales/gl/pdfcraft.tsv`).
     LangInfo { code: "gl", rtl: false },
@@ -376,6 +385,11 @@ fn candidates(tag: &str) -> Vec<String> {
     let parts: Vec<&str> = base.split('-').filter(|p| !p.is_empty()).collect();
     let Some(&primary) = parts.first() else { return Vec::new() };
     let mut out = Vec::new();
+    // Tinta Office: Valencian, as glibc (`ca_ES.UTF-8@valencia`) or BCP 47 (`ca-ES-valencia`) names it.
+    let modifier = tag.split_once('@').map(|(_, m)| m.split('.').next().unwrap_or(m).to_ascii_lowercase());
+    if primary == "ca" && (modifier.as_deref() == Some("valencia") || parts.contains(&"valencia")) {
+        out.push("ca-valencia".to_string());
+    }
     for n in (1..=parts.len()).rev() {
         out.push(parts.get(..n).unwrap_or_default().join("-"));
     }

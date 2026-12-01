@@ -404,6 +404,34 @@ ar	Tinta Office look	مظهر Tinta Office
 bg	Tinta Office look	Облик на Tinta Office
 ca	Tinta Office look	Aspecte de Tinta Office
 ca	What's new in Preview 4	Novetats de la vista prèvia 4
+ca-valencia	Add a timestamp from a server	Afig una marca de temps d'un servidor
+ca-valencia	Another signature is still waiting for its timestamp.	Una altra signatura encara espera la seua marca de temps.
+ca-valencia	Asking the timestamp server…	S'està demanant la marca de temps al servidor…
+ca-valencia	Delete my reports from the server	Esborra els meus informes del servidor
+ca-valencia	Deletion requested: it completes the next time the app is online.	Esborrament sol·licitat: es completarà la propera vegada que el programa tinga connexió.
+ca-valencia	Error reports	Informes d'errors
+ca-valencia	Get help and support	Obtín ajuda i assistència
+ca-valencia	Get help, share feedback and follow development.	Obteniu ajuda, envieu comentaris i seguiu el desenvolupament.
+ca-valencia	Help and support	Ajuda i assistència
+ca-valencia	ID number (NIF)	Número d'identificació (NIF)
+ca-valencia	Installation id: {id}	Identificador de la instal·lació: {id}
+ca-valencia	Only a fingerprint of the document is sent to the server, never the document.	Només s'envia al servidor una empremta del document, mai el document.
+ca-valencia	Open the reports folder	Obri la carpeta d'informes
+ca-valencia	Original project (ArtCraft)	Projecte original (ArtCraft)
+ca-valencia	Report a problem	Informa d'un problema
+ca-valencia	Reports go to Tinta Office (report.tintaoffice.com, stored in the EU) and are deleted after 90 days. You can change this at any time in Preferences and delete your reports from the server there. Details: tintaoffice.com/aviso-legal	Els informes van a Tinta Office (report.tintaoffice.com, emmagatzemats a la UE) i s'esborren als 90 dies. Podeu canviar-ho quan vulgueu a Preferències i esborrar-hi els vostres informes del servidor. Detalls: tintaoffice.com/aviso-legal
+ca-valencia	Send error reports automatically	Envia els informes d'errors automàticament
+ca-valencia	Send error reports automatically?	Voleu enviar informes d'errors automàticament?
+ca-valencia	Signing stopped unexpectedly.	La signatura s'ha aturat de manera inesperada.
+ca-valencia	Support	Assistència
+ca-valencia	The document changed while it was being signed. Sign it again.	El document ha canviat mentre se signava. Torneu-lo a signar.
+ca-valencia	Timestamps need the desktop app.	Les marques de temps necessiten l'aplicació d'escriptori.
+ca-valencia	When the app crashes or stops responding, it can send a report so the problem gets fixed without you writing to us. A report holds the app version, the system, the language, where in the code the error happened and the last lines of the technical log. Never the text of your documents, file names, folders, e-mail addresses or passwords.	Quan el programa falla o deixa de respondre, pot enviar un informe perquè el problema es corregisca sense que ens hàgiu d'escriure. L'informe conté la versió del programa, el sistema, l'idioma, el lloc del codi on s'ha produït l'error i les últimes línies del registre tècnic. Mai el text dels vostres documents, noms de fitxers, carpetes, adreces electròniques ni contrasenyes.
+ca-valencia	Word, Excel and PowerPoint (converted with Tinta Office)	Word, Excel i PowerPoint (convertits amb Tinta Office)
+ca-valencia	Yes, send reports	Sí, envia els informes
+ca-valencia	this needs {app}, which is not installed; install it from tintaoffice.com	cal {app}, que no està instal·lat; instal·leu-lo des de tintaoffice.com
+ca-valencia	Tinta Office look	Aspecte de Tinta Office
+ca-valencia	What's new in Preview 4	Novetats de la vista prèvia 4
 ckb	Tinta Office look	ڕووکاری Tinta Office
 cs	Tinta Office look	Vzhled Tinta Office
 cs	What's new in Preview 4	Novinky v náhledové verzi 4
@@ -435,6 +463,34 @@ nb	Tinta Office look	Tinta Office-utseende
 pl	Tinta Office look	Wygląd Tinta Office
 pl	What's new in Preview 4	Co nowego w wersji zapoznawczej 4
 pt-br	Tinta Office look	Aparência do Tinta Office
+pt-pt	Get help and support	Obter ajuda e suporte
+pt-pt	Get help, share feedback and follow development.	Obtenha ajuda, partilhe a sua opinião e acompanhe o desenvolvimento.
+pt-pt	Help and support	Ajuda e suporte
+pt-pt	Original project (ArtCraft)	Projeto original (ArtCraft)
+pt-pt	Report a problem	Comunicar um problema
+pt-pt	Support	Suporte
+pt-pt	Add a timestamp from a server	Adicionar um carimbo de data/hora de um servidor
+pt-pt	Another signature is still waiting for its timestamp.	Outra assinatura ainda aguarda o seu carimbo de data/hora.
+pt-pt	Asking the timestamp server…	A pedir o carimbo de data/hora ao servidor…
+pt-pt	Delete my reports from the server	Eliminar os meus relatórios do servidor
+pt-pt	Deletion requested: it completes the next time the app is online.	Eliminação pedida: fica concluída da próxima vez que a aplicação estiver ligada à Internet.
+pt-pt	Error reports	Relatórios de erros
+pt-pt	ID number (NIF)	Número de identificação (NIF)
+pt-pt	Installation id: {id}	ID da instalação: {id}
+pt-pt	Only a fingerprint of the document is sent to the server, never the document.	Só é enviada ao servidor uma impressão digital do documento, nunca o documento.
+pt-pt	Open the reports folder	Abrir a pasta de relatórios
+pt-pt	Reports go to Tinta Office (report.tintaoffice.com, stored in the EU) and are deleted after 90 days. You can change this at any time in Preferences and delete your reports from the server there. Details: tintaoffice.com/aviso-legal	Os relatórios vão para a Tinta Office (report.tintaoffice.com, armazenados na UE) e são eliminados após 90 dias. Pode alterar isto a qualquer momento nas Preferências e eliminar aí os seus relatórios do servidor. Detalhes: tintaoffice.com/aviso-legal
+pt-pt	Send error reports automatically	Enviar relatórios de erros automaticamente
+pt-pt	Send error reports automatically?	Enviar relatórios de erros automaticamente?
+pt-pt	Signing stopped unexpectedly.	A assinatura parou inesperadamente.
+pt-pt	The document changed while it was being signed. Sign it again.	O documento foi alterado enquanto era assinado. Assine-o novamente.
+pt-pt	Timestamps need the desktop app.	Os carimbos de data/hora precisam da aplicação para computador.
+pt-pt	When the app crashes or stops responding, it can send a report so the problem gets fixed without you writing to us. A report holds the app version, the system, the language, where in the code the error happened and the last lines of the technical log. Never the text of your documents, file names, folders, e-mail addresses or passwords.	Quando a aplicação falha ou deixa de responder, pode enviar um relatório para que o problema seja corrigido sem que precise de nos escrever. O relatório contém a versão da aplicação, o sistema, o idioma, o ponto do código onde ocorreu o erro e as últimas linhas do registo técnico. Nunca o texto dos seus documentos, nomes de ficheiros, pastas, endereços de e-mail nem palavras-passe.
+pt-pt	Word, Excel and PowerPoint (converted with Tinta Office)	Word, Excel e PowerPoint (convertidos com o Tinta Office)
+pt-pt	Yes, send reports	Sim, enviar relatórios
+pt-pt	this needs {app}, which is not installed; install it from tintaoffice.com	isto precisa do {app}, que não está instalado; instale-o a partir de tintaoffice.com
+pt-pt	Tinta Office look	Aspeto do Tinta Office
+pt-pt	What's new in Preview 4	Novidades da versão de antevisão 4
 ro	Tinta Office look	Aspect Tinta Office
 ro	What's new in Preview 4	Noutăți în versiunea de previzualizare 4
 ru	Tinta Office look	Оформление Tinta Office

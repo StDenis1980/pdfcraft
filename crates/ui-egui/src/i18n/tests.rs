@@ -137,7 +137,7 @@ fn locale_variables_pick_the_language_with_pdfcraft_mappings() {
     let nb = Lang::from_code("nb");
     assert_eq!(env_lang(env(&[("LC_MESSAGES", "nn_NO.UTF-8"), ("LANG", "en_US.UTF-8")])), nb);
     assert_eq!(env_lang(env(&[("LANG", "no_NO.UTF-8")])), nb);
-    assert_eq!(env_lang(env(&[("LC_ALL", "pt_PT.UTF-8"), ("LANG", "ja_JP.UTF-8")])), Lang::from_code("pt-br"));
+    assert_eq!(env_lang(env(&[("LC_ALL", "pt_PT.UTF-8"), ("LANG", "ja_JP.UTF-8")])), Lang::from_code("pt-pt"));
     assert_eq!(env_lang(env(&[("LC_ALL", "xx_YY.UTF-8"), ("LC_MESSAGES", "zh_HK.UTF-8")])), Lang::from_code("zh-hant"));
     if cfg!(not(target_os = "windows")) {
         // Outside Windows a neutral locale means English and ends the search.
@@ -154,7 +154,7 @@ fn macos_language_list_is_parsed() {
     assert_eq!(first_supported("(\n    \"ja-JP\",\n    \"en-US\"\n)\n"), Some(JA()));
     assert_eq!(first_supported("(\n    \"fr-FR\",\n    \"en-US\"\n)\n"), Lang::from_code("fr"));
     assert_eq!(first_supported("(\n    \"xx-YY\",\n    \"zh-HK\"\n)\n"), Lang::from_code("zh-hant"));
-    assert_eq!(first_supported("(\n    \"pt-PT\",\n    \"en-US\"\n)\n"), Lang::from_code("pt-br"));
+    assert_eq!(first_supported("(\n    \"pt-PT\",\n    \"en-US\"\n)\n"), Lang::from_code("pt-pt"));
     assert_eq!(first_supported("(\n    \"nn-NO\",\n    \"en-US\"\n)\n"), Lang::from_code("nb"));
 }
 
@@ -169,7 +169,7 @@ fn browser_language_list_is_followed_in_order() {
     assert_eq!(first_supported_tag(["xx-YY", "ja", "fr-FR"]), Some(JA()));
     assert_eq!(first_supported_tag(["zh-TW"]), Lang::from_code("zh-hant"));
     assert_eq!(first_supported_tag(["en-GB", "fr-FR"]), Some(Lang::EN));
-    assert_eq!(first_supported_tag([" pt-PT "]), Lang::from_code("pt-br"));
+    assert_eq!(first_supported_tag([" pt-PT "]), Lang::from_code("pt-pt"));
     let long = std::iter::repeat_n("xx", 10_000).chain(["fr"]);
     assert_eq!(first_supported_tag(long), None, "only the first tags are read");
 }
@@ -189,7 +189,7 @@ fn windows_display_language_resolves_chinese_scripts() {
     assert_eq!(first_supported("en-US\r\n"), Some(Lang::EN));
     assert_eq!(first_supported("fr-FR\r\n"), Lang::from_code("fr"));
     assert_eq!(first_supported("lo-LA\r\n"), Lang::from_code("lo"));
-    assert_eq!(first_supported("pt-PT\r\nen-US\r\n"), Lang::from_code("pt-br"));
+    assert_eq!(first_supported("pt-PT\r\nen-US\r\n"), Lang::from_code("pt-pt"));
     assert_eq!(first_supported("no-NO\r\nen-US\r\n"), Lang::from_code("nb"));
 }
 
@@ -734,4 +734,41 @@ fn the_forks_rows_are_looked_up_first() {
     let uk = Lang::from_code("uk").expect("uk registered");
     assert_eq!(tr(uk, "Report a problem"), FORK_ROWS[&("uk", "Report a problem")]);
     assert_eq!(tr(Lang::EN, "Report a problem"), "Report a problem");
+}
+
+/// Tinta Office: European Portuguese and Valencian, whose catalogs are in the fork's craft-i18n.
+/// Portugal's locales pick their own catalog rather than the Brazilian one, and the Valencian
+/// variant of a Catalan locale (glibc `@valencia` or BCP 47 `-valencia`) picks Valencian.
+#[test]
+fn european_portuguese_and_valencian_are_registered_and_persist() {
+    needs_catalogs!();
+    let pt = Lang::from_code("pt-pt").expect("pt-pt registered");
+    let br = Lang::from_code("pt-br").expect("pt-br registered");
+    let va = Lang::from_code("ca-valencia").expect("ca-valencia registered");
+    let ca = Lang::from_code("ca").expect("ca registered");
+    for tag in ["pt-PT", "pt_PT.UTF-8", "PT-pt"] {
+        assert_eq!(lang_from_tag(tag), Some(pt), "{tag}");
+    }
+    for tag in ["pt", "pt-BR", "pt_BR.UTF-8"] {
+        assert_eq!(lang_from_tag(tag), Some(br), "{tag}");
+    }
+    for tag in ["ca_ES.UTF-8@valencia", "ca_ES@valencia", "ca-ES-valencia", "ca-valencia"] {
+        assert_eq!(lang_from_tag(tag), Some(va), "{tag}");
+    }
+    for tag in ["ca", "ca-ES", "ca_ES.UTF-8", "ca_AD"] {
+        assert_eq!(lang_from_tag(tag), Some(ca), "{tag}");
+    }
+    assert_eq!(first_supported("pt-PT\r\nen-US"), Some(pt));
+    assert_ne!(tr(pt, "Save"), tr(br, "Save"), "Portugal's own wording");
+    assert_ne!(tr(va, "Save"), tr(ca, "Save"), "Valencian's own wording");
+    for (code, lang) in [("pt-pt", pt), ("ca-valencia", va)] {
+        let ctx = egui::Context::default();
+        let mut app = crate::PdfCraftApp::for_unit_tests();
+        app.set_option(&ctx, "language", &code.to_uppercase()).unwrap();
+        assert_eq!(app.language, code);
+        let mut restored = crate::PdfCraftApp::for_unit_tests();
+        restored.apply_settings(&app.settings_snapshot());
+        assert_eq!(restored.language, code);
+        assert_eq!(Lang::from_pref(&restored.language), lang);
+    }
 }
