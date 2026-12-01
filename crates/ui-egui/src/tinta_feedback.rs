@@ -11,6 +11,8 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use craft::ui::choice::Checkbox;
+use craft::ui::contract::{Bind, Props as _, Show as _};
 use egui::{Color32, ColorImage, RichText, TextureHandle, Ui};
 
 /// The longest feedback text, in characters (the server keeps this much).
@@ -249,7 +251,7 @@ impl Feedback {
             ui.add_space(6.0);
             match &self.shot {
                 Some(shot) => {
-                    ui.add(crate::widgets::checkbox(&mut self.with_shot, tr(lang, SCREENSHOT)));
+                    Checkbox::new(Bind::bound(&mut self.with_shot)).label(tr(lang, SCREENSHOT)).show(ui);
                     if self.with_shot {
                         let size = shot.texture.size_vec2();
                         let scale = (PREVIEW.x / size.x.max(1.0)).min(PREVIEW.y / size.y.max(1.0)).min(1.0);
@@ -257,10 +259,10 @@ impl Feedback {
                     }
                 }
                 None => {
-                    ui.add_enabled(false, crate::widgets::checkbox(&mut false, tr(lang, NO_SCREENSHOT)));
+                    Checkbox::new(Bind::bound(&mut false)).label(tr(lang, NO_SCREENSHOT)).enabled(false).show(ui);
                 }
             }
-            ui.add(crate::widgets::checkbox(&mut self.with_diagnostics, tr(lang, DIAGNOSTICS)));
+            Checkbox::new(Bind::bound(&mut self.with_diagnostics)).label(tr(lang, DIAGNOSTICS)).show(ui);
             ui.add_space(6.0);
             ui.label(tr(lang, EMAIL));
             ui.add(
