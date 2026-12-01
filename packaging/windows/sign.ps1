@@ -13,7 +13,7 @@
     3. Azure Trusted Signing:             AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET,
                                           AZURE_SIGNING_ENDPOINT (e.g. https://eus.codesigning.azure.net),
                                           AZURE_SIGNING_ACCOUNT, AZURE_CERT_PROFILE
-  With neither, it prints a warning and leaves the files unsigned (exit code 0), so test builds
+  With none of them, it prints a warning and leaves the files unsigned (exit code 0), so test builds
   still produce installers.
 
   This is the one place to adapt when the signing setup changes (an HSM/cloud key, a different

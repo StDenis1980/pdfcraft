@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # Tinta Office Flatpak: the bundle manifest under this build's app id, and the single-file bundle.
 #
-#   packaging/linux/tinta-flatpak.sh generate            write flatpak/<brand id>.bundle.yml
-#   packaging/linux/tinta-flatpak.sh check               fail if that file is out of date
+#   packaging/linux/tinta-flatpak.sh generate            write flatpak/<brand id>.bundle.yml and .yml
+#   packaging/linux/tinta-flatpak.sh check               fail if they are out of date
+#   packaging/linux/tinta-flatpak.sh cargo-sources       write flatpak/cargo-sources.json (vendored crates)
+#   packaging/linux/tinta-flatpak.sh flathub TAG         $DIST/flathub/<brand id>/: the from-source
+#                                                        manifest pinned to TAG, for a Flathub submission
+#   packaging/linux/tinta-flatpak.sh install-share PREFIX  (inside the from-source build) this build's
+#                                                        share/ files under PREFIX
 #   packaging/linux/tinta-flatpak.sh bundle [--no-test] [--oci] [TARBALL]
 #                                                        $DIST/<slug>-<version>-linux-<arch>.flatpak
 #
@@ -13,6 +18,9 @@
 # tinta-brand.sh applies to the desktop files, so upstream changes (runtime, permissions, the CUPS
 # module) arrive with each sync: run `generate` after a sync and commit the result. It also drops
 # the read-only grant on ~/.local/share/ArtCraft/versions, which only the ArtCraft launcher writes.
+#
+# `generate` also writes the from-source manifest (flatpak/<brand id>.yml, for Flathub) from the
+# release's from-source one, through tinta-flatpak-source.py (see there for what changes).
 #
 # `bundle` repackages $DIST/<slug>-<version>-linux-<arch>.tar.gz from package.sh (or TARBALL),
 # like flatpak-bundle.sh does for the release. It needs flatpak, flatpak-builder and the network
@@ -26,6 +34,18 @@ UPSTREAM_NAME=PdfCraft
 # Build commands for files only this fork's tarball carries, appended to the app module's build
 # commands (after its documentation line). One command per line; empty when there are none.
 TINTA_INSTALL=''
+# Files the release packages fetch at build time, pinned as sources of the from-source manifest:
+# models (the OCR models), dictionaries (the spelling dictionaries) or none.
+SOURCE_EXTRA=models
+# install-share's step for those files; $1 is the staging root (its usr/share is the package's).
+# The from-source manifest puts the models in ocr-models/ (pinned sources), so nothing downloads.
+tinta_share_extra() {
+  local models="$1/usr/share/$APP_BIN/models"
+  mkdir -p "$models"
+  if [[ -d "$ROOT/ocr-models" ]]; then cp "$ROOT/ocr-models/"* "$models/"; fi
+  stage_models "$models"
+  return
+}
 
 for env_file in "$HERE/../env.sh" "$HERE/../common.sh"; do
   if [[ -f "$env_file" ]]; then
@@ -43,6 +63,8 @@ UPSTREAM_REPO="storytold/$APP_BIN"
 
 UPSTREAM_MANIFEST="$HERE/flatpak/$UPSTREAM_ID.bundle.yml"
 MANIFEST="$HERE/flatpak/$BRAND_ID.bundle.yml"
+SOURCE_MANIFEST="$HERE/flatpak/$BRAND_ID.yml"
+CARGO_GENERATOR_URL=https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/master/cargo/flatpak-cargo-generator.py
 FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
 ARTCRAFT_GRANT='--filesystem=xdg-data/ArtCraft/versions:ro'
 
@@ -57,11 +79,10 @@ render() {
     echo "# \`packaging/linux/tinta-flatpak.sh generate\`. Build the bundle with"
     echo "# \`packaging/linux/tinta-flatpak.sh bundle\`."
     echo "#"
-    # The release's from-source manifest has no Tinta counterpart (yet), so the comment pointing
-    # at it goes too.
+    # The from-source manifest beside it is the Tinta one.
     grep -v -F -e "$ARTCRAFT_GRANT" "$UPSTREAM_MANIFEST" |
       sed -e '/(same directory) is the from-source manifest/,/packaging-lint/c\
-# A from-source manifest under the Tinta id (for Flathub) does not exist yet.'
+# The from-source manifest under the Tinta id (for Flathub) is the .yml beside this file.'
   } >"$tmp"
   brand_rewrite "$tmp"
   if [[ -n "$TINTA_INSTALL" ]]; then
@@ -94,17 +115,117 @@ render() {
   return
 }
 
-check() {
-  local want
-  want="$(mktemp)"
-  render >"$want"
-  if ! diff -u "$MANIFEST" "$want"; then
-    rm -f "$want"
-    echo "error: $MANIFEST is out of date; run packaging/linux/tinta-flatpak.sh generate" >&2
+# The Tinta from-source manifest, on stdout.
+render_source() {
+  local tmp
+  tmp="$(mktemp)"
+  python3 "$HERE/tinta-flatpak-source.py" "$ROOT" "$APP_BIN" "$UPSTREAM_ID" "$SOURCE_EXTRA" >"$tmp" || {
+    rm -f "$tmp"
+    exit 1
+  }
+  brand_rewrite "$tmp"
+  # The fonts come from craft-fonts, the one release repository this manifest may name.
+  if grep -v -F 'url: https://github.com/storytold/craft-fonts' "$tmp" |
+    grep -n -i -e 'storyteller' -e 'artcraft' -e 'storytold' -e 'Learning Machines' -e 'org.freedesktop.Flatpak$' >&2; then
+    rm -f "$tmp"
+    echo "error: the Tinta from-source manifest still names the release's identity or updater (above)" >&2
     exit 1
   fi
+  if ! grep -q "^id: $BRAND_ID\$" "$tmp"; then
+    rm -f "$tmp"
+    echo "error: the Tinta from-source manifest's id is not $BRAND_ID" >&2
+    exit 1
+  fi
+  cat "$tmp"
+  rm -f "$tmp"
+  return
+}
+
+check() {
+  local want status=0 pair file renderer
+  want="$(mktemp)"
+  for pair in "$MANIFEST:render" "$SOURCE_MANIFEST:render_source"; do
+    file="${pair%:*}"
+    renderer="${pair##*:}"
+    "$renderer" >"$want"
+    if ! diff -u "$file" "$want"; then
+      echo "error: $file is out of date; run packaging/linux/tinta-flatpak.sh generate" >&2
+      status=1
+    else
+      echo "$file is up to date"
+    fi
+  done
   rm -f "$want"
-  echo "$MANIFEST is up to date"
+  [[ "$status" = 0 ]] || exit 1
+  return
+}
+
+# Inside the from-source Flatpak build: the files package.sh stages under usr/share, with this
+# build's names (tinta_stage), into PREFIX/share.
+install_share() {
+  local prefix="${1:?usage: tinta-flatpak.sh install-share PREFIX}" stage date_var
+  date_var="${BRAND_PREFIX}_BUILD_DATE"
+  stage="$(mktemp -d)"
+  install -Dm644 "$HERE/$UPSTREAM_ID.desktop" "$stage/usr/share/applications/$UPSTREAM_ID.desktop"
+  install -Dm644 "$HERE/$UPSTREAM_ID.mime.xml" "$stage/usr/share/mime/packages/$UPSTREAM_ID.xml"
+  mkdir -p "$stage/usr/share/metainfo" "$stage/usr/share/icons" "$stage/usr/share/doc/$APP_BIN"
+  sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/${!date_var}/g" \
+    "$HERE/$UPSTREAM_ID.metainfo.xml.in" >"$stage/usr/share/metainfo/$UPSTREAM_ID.metainfo.xml"
+  cp -R "$ROOT/assets/app-icon/hicolor" "$stage/usr/share/icons/"
+  copy_docs "$stage/usr/share/doc/$APP_BIN"
+  tinta_stage "$stage"
+  tinta_share_extra "$stage"
+  mkdir -p "$prefix/share"
+  cp -R "$stage/usr/share/." "$prefix/share/"
+  rm -rf "$stage"
+  echo "installed $BRAND_NAME's share/ files into $prefix/share"
+  return
+}
+
+# flatpak/cargo-sources.json: every crate in Cargo.lock, for the offline from-source build.
+cargo_sources() {
+  local out="${1:-$HERE/flatpak/cargo-sources.json}" generator
+  generator="$CARGO_TARGET_DIR/flatpak-cargo-generator.py"
+  if [[ ! -f "$generator" ]]; then
+    mkdir -p "$CARGO_TARGET_DIR"
+    curl --proto '=https' -fsSL --retry 3 -o "$generator" "$CARGO_GENERATOR_URL"
+  fi
+  # It needs aiohttp and tomlkit (pip install aiohttp tomlkit).
+  python3 "$generator" "$ROOT/Cargo.lock" -o "$out"
+  echo "wrote $out"
+  return
+}
+
+# $DIST/flathub/<brand id>/: what a Flathub submission holds. The manifest builds TAG of this
+# repository (a git source pinned to the tag and its commit) instead of this checkout.
+flathub() {
+  local tag="${1:?usage: tinta-flatpak.sh flathub TAG}" commit out url
+  commit="$(git -C "$ROOT" rev-parse --verify "$tag^{commit}")" || {
+    echo "error: no tag $tag here (git fetch --tags)" >&2
+    exit 1
+  }
+  check >/dev/null
+  if [[ "$(git -C "$ROOT" rev-parse HEAD)" != "$commit" ]]; then
+    echo "error: check out $tag first, so the manifest and Cargo.lock are the tag's" >&2
+    exit 1
+  fi
+  url="https://github.com/$BRAND_REPO"
+  out="$DIST/flathub/$BRAND_ID"
+  rm -rf "$out"
+  mkdir -p "$out"
+  python3 - "$SOURCE_MANIFEST" "$url" "$tag" "$commit" >"$out/$BRAND_ID.yml" <<'PY'
+import sys
+path, url, tag, commit = sys.argv[1:]
+lines = open(path, encoding="utf-8").read().splitlines()
+start = lines.index("      - type: dir")
+end = start + 1
+while lines[end].startswith("        "):
+    end += 1
+lines[start:end] = ["      - type: git", f"        url: {url}", f"        tag: {tag}", f"        commit: {commit}"]
+print("\n".join(lines))
+PY
+  cargo_sources "$out/cargo-sources.json"
+  echo "wrote $out (submit it to github.com/flathub/flathub as a new-app pull request)"
   return
 }
 
@@ -177,9 +298,15 @@ case "${1:-}" in
     render >"$MANIFEST.tmp"
     mv -f "$MANIFEST.tmp" "$MANIFEST"
     echo "wrote $MANIFEST"
+    render_source >"$SOURCE_MANIFEST.tmp"
+    mv -f "$SOURCE_MANIFEST.tmp" "$SOURCE_MANIFEST"
+    echo "wrote $SOURCE_MANIFEST"
     ;;
   check) check ;;
+  cargo-sources) cargo_sources ;;
+  flathub) shift; flathub "$@" ;;
+  install-share) shift; install_share "$@" ;;
   bundle) shift; bundle "$@" ;;
-  -h | --help | "") sed -n '2,20p' "$0" ;;
-  *) echo "unknown command: $1 (generate, check or bundle)" >&2; exit 2 ;;
+  -h | --help | "") sed -n '2,30p' "$0" ;;
+  *) echo "unknown command: $1 (generate, check, bundle, cargo-sources, flathub or install-share)" >&2; exit 2 ;;
 esac
