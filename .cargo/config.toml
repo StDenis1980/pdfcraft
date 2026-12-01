@@ -15,6 +15,10 @@ PDFCRAFT_BRAND_SUPPORT = "https://tintaoffice.com/#contact"
 PDFCRAFT_BRAND_REPORT = "https://github.com/StDenis1980/pdfcraft/issues/new/choose"
 # Tinta Office: where error reports go once the person allowed them (apps/pdfcraft/src/tinta_report.rs).
 TINTA_REPORT_URL = "https://report.tintaoffice.com"
+# Sent with every report, feedback and word suggestion (x-tinta-report); the server keeps the same
+# value as its CLIENT_KEY and turns away requests without it. Not a secret: every build carries it,
+# so builds from source (Flatpak, Flathub) are accepted too. It only keeps stray traffic out.
+TINTA_REPORT_KEY = "PYWQMlOu4MISW0AQun3FYyL3RXEuaAj-"
 # aws-lc (digital signatures and TLS, through aws-lc-rs) detects the CPU when `main` asks it to
 # (`pdfcraft_sign::init_crypto`), not in a static initializer before `main`. On x86 it reads
 # `OPENSSL_ia32cap` then, and aborts when that asks for a feature the processor lacks; each
