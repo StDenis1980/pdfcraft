@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PackagingRoot 'nightly.ps1') -FunctionsOnly
 $sign = Join-Path $PackagingRoot 'sign.ps1'
-$names = @('WINDOWS_CERTIFICATE','WINDOWS_CERTIFICATE_PASSWORD','AZURE_TENANT_ID','AZURE_CLIENT_ID','AZURE_CLIENT_SECRET','AZURE_SIGNING_ENDPOINT','AZURE_SIGNING_ACCOUNT','AZURE_CERT_PROFILE')
+$names = @('WINDOWS_CERTIFICATE','WINDOWS_CERTIFICATE_PASSWORD','WINDOWS_CERTIFICATE_SHA1','AZURE_TENANT_ID','AZURE_CLIENT_ID','AZURE_CLIENT_SECRET','AZURE_SIGNING_ENDPOINT','AZURE_SIGNING_ACCOUNT','AZURE_CERT_PROFILE')
 function Clear-SigningFixtures { foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $null) } }
 function Assert-Policy([bool] $Value, [string] $Message) { if (-not $Value) { throw $Message } }
 function Invoke-Refusal([scriptblock] $Operation, [string] $Message) {
