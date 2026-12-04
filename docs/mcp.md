@@ -150,7 +150,7 @@ folders (the same flag as Tinta Texto, Calculo and Presenta). Use both together.
 ## What each tool may do (Tinta)
 
 Every tool carries a `risk` object (`_meta.risk` in `tools/list`; `risk` in `tool_search`,
-`command_list` and `pdfcraft-cli tools`), so a permission layer such as Vilna OS's Herkos can grade
+`command_list` and `pdfcraft-cli tools`), so a permission layer such as Vilna OS's Sandro can grade
 a call before it runs (tintaoffice-web#26): `reads_document` / `changes_document` (the open PDFs),
 `reads_disk` / `writes_disk` (files, still held to the roots), `network`, `print`, `sign`,
 `other_program` (Office files go to the suite's app that converts them), `runs_commands` and
