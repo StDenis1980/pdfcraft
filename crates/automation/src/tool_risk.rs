@@ -1,5 +1,5 @@
 //! What each tool may do beyond the open documents, for agents' permission layers
-//! (tintaoffice-web#26, Vilna OS's Herkos). `tools/list` carries it as `_meta.risk` on every
+//! (tintaoffice-web#26, Vilna OS's Sandro). `tools/list` carries it as `_meta.risk` on every
 //! tool, and `command_list`, `tool_search` and `pdfcraft-cli tools` as `risk`.
 //!
 //! - `reads_document` / `changes_document`: the open PDFs (a tool that takes a `doc`, or lists
