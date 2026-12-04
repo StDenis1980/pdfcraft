@@ -160,7 +160,8 @@ def main() -> None:
         fail(f"{source}: the {app} module's first build command is not the cargo build")
     if f"-p {app}-cli" not in body[build]:
         body[build] += f" -p {app}-cli"
-    new_commands = [body[build]]
+    # Unused `[patch]` entries have no vendored sources offline: see tinta-flatpak-cargo.py.
+    new_commands = ["      - python3 packaging/linux/tinta-flatpak-cargo.py drop-unused-patches", body[build]]
     i = build + 1
     installs_cli = False
     while i < sources:
@@ -178,7 +179,7 @@ def main() -> None:
         new_commands.append(line)
         i += 1
     if not installs_cli:
-        new_commands.insert(2, f"      - install -Dm755 target/release/{app}-cli /app/bin/{app}-cli")
+        new_commands.insert(3, f"      - install -Dm755 target/release/{app}-cli /app/bin/{app}-cli")
     new_commands.append("      # This build's desktop entry, AppStream metadata, MIME file, icons, documentation"
                         + (" and OCR models." if extra == "models" else
                            " and spelling dictionaries." if extra == "dictionaries" else "."))

@@ -112,6 +112,7 @@ modules:
         CRAFT_I18N_DIR: /run/build/pdfcraft/craft-i18n
         CRAFT_I18N_REQUIRED: '1'
     build-commands:
+      - python3 packaging/linux/tinta-flatpak-cargo.py drop-unused-patches
       - cargo --offline build --release --locked -p pdfcraft -p pdfcraft-cli
       - install -Dm755 target/release/pdfcraft /app/bin/pdfcraft
       - install -Dm755 target/release/pdfcraft-cli /app/bin/pdfcraft-cli

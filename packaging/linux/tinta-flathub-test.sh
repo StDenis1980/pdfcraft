@@ -75,14 +75,18 @@ for pair in pdfcraft:tintapdf:pdf wordcraft:tintatexto:texto; do
   fi
   say "commit: $(git -C "$repo_dir" rev-parse --short HEAD)"
 
+  # Start each run from the branch's files (an earlier run may have left generated ones).
+  git -C "$repo_dir" clean -fdq packaging/linux/flatpak 2>/dev/null
   # The manifests are generated: check they match the scripts (python3 3.11+ needed for tomllib).
   if ! (cd "$repo_dir" && bash packaging/linux/tinta-flatpak.sh check) >"$LOGS/$slug-check.log" 2>&1; then
     say "WARN $repo: tinta-flatpak.sh check failed (see $LOGS/$slug-check.log); building the committed manifest anyway"
   fi
 
-  if ! (cd "$repo_dir" && "$WORK/venv/bin/python" "$WORK/flatpak-cargo-generator.py" Cargo.lock \
-      -o packaging/linux/flatpak/cargo-sources.json) >"$LOGS/$slug-cargo-sources.log" 2>&1; then
-    say "FAIL $repo: cargo-sources.json (see $LOGS/$slug-cargo-sources.log)"; tail -5 "$LOGS/$slug-cargo-sources.log"; fail=1; continue
+  # cargo-sources: the generator (needs the venv's python) and the vendor-folder fix.
+  if ! (cd "$repo_dir" && mkdir -p target && cp "$WORK/flatpak-cargo-generator.py" target/ \
+      && PATH="$WORK/venv/bin:$PATH" bash packaging/linux/tinta-flatpak.sh cargo-sources) \
+      >"$LOGS/$slug-cargo-sources.log" 2>&1; then
+    say "FAIL $repo: cargo-sources.json (see $LOGS/$slug-cargo-sources.log)"; tail -n 5 "$LOGS/$slug-cargo-sources.log"; fail=1; continue
   fi
   say "cargo-sources.json: $(grep -c '"type"' "$repo_dir/packaging/linux/flatpak/cargo-sources.json") sources"
 

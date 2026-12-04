@@ -192,6 +192,8 @@ cargo_sources() {
   fi
   # It needs aiohttp and tomlkit (pip install aiohttp tomlkit).
   python3 "$generator" "$ROOT/Cargo.lock" -o "$out"
+  # Two revisions of one git crate (winprint) would share one vendor folder: see the script.
+  python3 "$HERE/tinta-flatpak-cargo.py" dedupe-vendor "$out"
   echo "wrote $out"
   return
 }
