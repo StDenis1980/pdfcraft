@@ -10,17 +10,23 @@
       unused patches from Cargo.toml and their entries from Cargo.lock, which stay consistent
       with each other, so `--locked` still holds. Nothing the build compiles changes.
 
-  tinta-flatpak-cargo.py dedupe-vendor FILE
-      Run on the cargo-sources.json that flatpak-cargo-generator wrote. It names each vendored
-      git crate's folder after the crate only, so two git revisions of one crate (winprint at two
-      commits) share one folder, and the second copy fails on the first's read-only git files.
-      This gives every repeated crate its own folder (`<name>-2`, ...). Cargo takes the crate
-      from Cargo.toml inside the folder, so the folder's name does not matter.
+  tinta-flatpak-cargo.py dedupe-vendor FILE [CARGO.LOCK]
+      Run on the cargo-sources.json that flatpak-cargo-generator wrote. It has two faults when
+      one git repository is locked at two revisions (winprint.rs at 5f80b9b and 8ae097e):
+      1. It names each vendored git crate's folder after the crate only, so both revisions share
+         one folder, and the second copy fails on the first's read-only git files. Every repeated
+         crate gets its own folder (`<name>-2`, ...); cargo takes the crate from the Cargo.toml
+         inside the folder, so the folder's name does not matter.
+      2. Its cargo config has one `[source."<repo url>"]` table per repository, so the second
+         revision's table replaces the first's and cargo, offline, cannot find the first. With
+         CARGO.LOCK the config's git tables are rewritten with one table per locked revision.
 """
 import json
 import re
 import sys
+import tomllib
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 
 def fail(message: str) -> None:
@@ -65,7 +71,65 @@ def drop_unused_patches() -> None:
 COPY = re.compile(r'^(cp -r --reflink=auto "[^"]*" )"(.*)/([^"/]+)"$')
 
 
-def dedupe_vendor(path: str) -> None:
+def canonical_url(url: str) -> str:
+    """The repository URL as flatpak-cargo-generator writes it (and cargo compares it)."""
+    parsed = urlparse(url.replace("git+https://", "https://"))
+    path = parsed.path.rstrip("/")
+    scheme = parsed.scheme
+    if parsed.netloc == "github.com":
+        scheme, path = "https", path.lower()
+    if path.endswith(".git"):
+        path = path[: -len(".git")]
+    return f"{scheme}://{parsed.netloc}{path}"
+
+
+def quote(value: str) -> str:
+    return json.dumps(value)
+
+
+def git_source_tables(lock_path: str) -> list[tuple[str, dict[str, str]]]:
+    """One (name, table) per distinct git repository and revision in Cargo.lock."""
+    lock = tomllib.loads(Path(lock_path).read_text(encoding="utf-8"))
+    tables: dict[str, dict[str, str]] = {}
+    for package in lock.get("package", []):
+        source = package.get("source", "")
+        if not source.startswith("git+"):
+            continue
+        repo = canonical_url(source)
+        table = {"git": repo}
+        query = parse_qs(urlparse(source).query)
+        for key in ("rev", "tag", "branch"):
+            if query.get(key):
+                table[key] = query[key][0]
+                break
+        name = repo + "".join(f"?{k}={v}" for k, v in table.items() if k != "git")
+        tables[name] = {**table, "replace-with": "vendored-sources"}
+    return sorted(tables.items())
+
+
+def rewrite_config(sources: list, lock_path: str) -> int:
+    for item in sources:
+        if isinstance(item, dict) and item.get("type") == "inline" and item.get("dest-filename") == "config":
+            break
+    else:
+        fail("no cargo config entry in the sources file")
+    config = tomllib.loads(item["contents"]).get("source", {})
+    keep = {name: table for name, table in config.items() if "git" not in table}
+    lines = []
+    for name, table in keep.items():
+        lines.append(f"[source.{quote(name)}]")
+        lines += [f"{key} = {quote(value)}" for key, value in table.items()]
+        lines.append("")
+    git = git_source_tables(lock_path)
+    for name, table in git:
+        lines.append(f"[source.{quote(name)}]")
+        lines += [f"{key} = {quote(value)}" for key, value in table.items()]
+        lines.append("")
+    item["contents"] = "\n".join(lines)
+    return len(git)
+
+
+def dedupe_vendor(path: str, lock_path: str | None = None) -> None:
     sources = json.loads(Path(path).read_text(encoding="utf-8"))
     used: dict[str, int] = {}
     renamed = 0
@@ -86,18 +150,19 @@ def dedupe_vendor(path: str) -> None:
             if isinstance(follower, dict) and follower.get("type") == "inline" and follower.get("dest") == f"{parent}/{name}":
                 follower["dest"] = f"{parent}/{new}"
         renamed += 1
+    tables = rewrite_config(sources, lock_path) if lock_path else None
     Path(path).write_text(json.dumps(sources, indent=4) + "\n", encoding="utf-8")
-    print(f"{path}: {renamed} repeated git crate folders renamed")
+    print(f"{path}: {renamed} repeated git crate folders renamed" + (f", {tables} git source tables" if tables is not None else ""))
 
 
 def main() -> None:
     args = sys.argv[1:]
     if args == ["drop-unused-patches"]:
         drop_unused_patches()
-    elif len(args) == 2 and args[0] == "dedupe-vendor":
-        dedupe_vendor(args[1])
+    elif args[:1] == ["dedupe-vendor"] and len(args) in (2, 3):
+        dedupe_vendor(*args[1:])
     else:
-        fail("usage: tinta-flatpak-cargo.py drop-unused-patches | dedupe-vendor FILE")
+        fail("usage: tinta-flatpak-cargo.py drop-unused-patches | dedupe-vendor FILE [CARGO.LOCK]")
 
 
 if __name__ == "__main__":
