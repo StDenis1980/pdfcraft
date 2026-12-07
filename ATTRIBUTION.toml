@@ -19,7 +19,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Fork-only UI strings in languages other than English, looked up first by crates/ui-egui/src/i18n.rs"
-sha256 = "49b7699749373d991b1b38fedef840998d6537ead4c6991b5a0d121e70c1d411"
+sha256 = "5c728405da1ef38b5d57f66b284d2c209a4462d75efcdf59d752d4d3f7d22de7"
 
 [[asset]]
 path = "crates/ui-egui/src/tinta/tinta-pdf.json"
