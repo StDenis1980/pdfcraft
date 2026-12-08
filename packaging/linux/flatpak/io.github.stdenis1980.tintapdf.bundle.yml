@@ -14,7 +14,7 @@
 # at runtime; the freedesktop runtime has all of them, and the GPU driver comes from its
 # org.freedesktop.Platform.GL extension.
 #
-# A from-source manifest under the Tinta id (for Flathub) does not exist yet.
+# The from-source manifest under the Tinta id (for Flathub) is the .yml beside this file.
 id: io.github.stdenis1980.tintapdf
 runtime: org.freedesktop.Platform
 runtime-version: '25.08'
