@@ -142,11 +142,19 @@ pub(crate) fn run(args: &[String]) -> Result<(), CliError> {
     print_output(&auto, content, flag(args, "--out"))
 }
 
+/// The automation roots a command was given, opened, and the folders as given.
+#[cfg(feature = "mcp")]
+pub(crate) struct GivenRoots {
+    pub roots: Option<Arc<pdfcraft_automation::file_access::AutomationRoots>>,
+    pub read: Vec<std::path::PathBuf>,
+    pub write: Vec<std::path::PathBuf>,
+}
+
 /// Take `--automation-read-root` / `--automation-write-root` (each `--flag DIR` or `--flag=DIR`,
 /// repeatable) out of `args`, and open the roots, which must be existing folders. Returns the arguments
 /// that are left. A malformed root flag is an error, never a root silently left out.
 #[cfg(feature = "mcp")]
-fn automation_roots(command: &str, args: &[String]) -> Result<(Option<Arc<pdfcraft_automation::file_access::AutomationRoots>>, Vec<String>), String> {
+fn automation_roots(command: &str, args: &[String]) -> Result<(GivenRoots, Vec<String>), String> {
     let mut found = automation_args::AutomationArgs::new();
     let mut left = Vec::new();
     let mut it = args.iter().cloned();
@@ -157,7 +165,7 @@ fn automation_roots(command: &str, args: &[String]) -> Result<(Option<Arc<pdfcra
     }
     let roots = pdfcraft_automation::file_access::AutomationRoots::with_folders(&found.read_roots, &found.write_roots)
         .map_err(|e| format!("{command}: {e}"))?;
-    Ok((roots, left))
+    Ok((GivenRoots { roots, read: found.read_roots, write: found.write_roots }, left))
 }
 
 /// Take `--allow-commands LIST|@FILE` (or `--allow-commands=…`, once) out of `args` and parse
@@ -223,13 +231,26 @@ fn read_list_file(path: &str, max: usize) -> Result<String, String> {
 
 #[cfg(feature = "mcp")]
 pub(crate) fn mcp(args: &[String]) -> Result<(), CliError> {
-    let (roots, args) = automation_roots("mcp", args)?;
+    let (given, args) = automation_roots("mcp", args)?;
     let (allowed, args) = allow_commands("mcp", args)?;
     let args = args.as_slice();
     validate_options("mcp", args, MCP_OPTIONS)?;
     let compact = args.iter().any(|a| a == "--compact");
+    // `value_of_flag` refuses `--when-closed` given without a value.
+    let when_closed = match super::options::value_of_flag("mcp", args, MCP_OPTIONS, "--when-closed")? {
+        Some(name) => Some(
+            craft::control::agents::WhenAppClosed::parse(name).ok_or(format!("mcp: --when-closed takes launch, headless or error, not {name:?}"))?,
+        ),
+        None => None,
+    };
     let mut auto = automation(args)?;
-    if let Some(roots) = roots {
+    // Plain `mcp` follows the open window while the suite's AI-MCP flag is on, unless `--headless`
+    // says otherwise or there is no settings folder to find the window by.
+    let live_dir = if args.iter().any(|a| a == "--headless") || !craft::control::agents::mcp_flag() { None } else { super::agents::settings_dir() };
+    if let Some(dir) = live_dir {
+        return mcp_live(dir, given, allowed.map(Arc::new), when_closed, flag(args, "--root").map(std::path::PathBuf::from), compact);
+    }
+    if let Some(roots) = given.roots {
         let show = |roots: Vec<&Path>| {
             if roots.is_empty() { "none".to_string() } else { roots.iter().map(|r| r.display().to_string()).collect::<Vec<_>>().join(", ") }
         };
@@ -249,6 +270,53 @@ pub(crate) fn mcp(args: &[String]) -> Result<(), CliError> {
     let _ = writeln!(
         std::io::stderr().lock(),
         "pdfcraft-cli: MCP server on stdio (protocol {}{}); close stdin to stop",
+        pdfcraft_automation::mcp::PROTOCOL_VERSIONS[0],
+        if compact { ", compact tool list" } else { "" }
+    );
+    server.serve(std::io::stdin().lock(), std::io::stdout().lock()).map_err(|e| CliError::Message(e.to_string()))
+}
+
+/// Plain `mcp` with the launcher's switch in play: the open window while the person lets agents
+/// use PdfCraft, otherwise a session without a window ([`super::agents`]).
+#[cfg(feature = "mcp")]
+fn mcp_live(
+    dir: std::path::PathBuf,
+    given: GivenRoots,
+    allowed: Option<Arc<pdfcraft_automation::tool_access::ToolAllowlist>>,
+    when_closed: Option<craft::control::agents::WhenAppClosed>,
+    root: Option<std::path::PathBuf>,
+    compact: bool,
+) -> Result<(), CliError> {
+    use super::agents::{APP_EXE, LiveConfig, LiveSessions};
+    let mut cfg = LiveConfig::new(dir);
+    cfg.when_closed = when_closed;
+    // Tinta Office fork: the roots flags repeat, but the open window's agent folders are one pair.
+    match (given.read.as_slice(), given.write.as_slice()) {
+        ([] | [_], [] | [_]) => {}
+        _ => {
+            return Err(CliError::Message(
+                "mcp: the open-window mode takes at most one --automation-read-root and one --automation-write-root; add --headless to give several"
+                    .into(),
+            ));
+        }
+    }
+    cfg.read_root = given.read.into_iter().next();
+    cfg.write_root = given.write.into_iter().next();
+    cfg.launch = std::env::current_exe().ok().and_then(|exe| craft::control::agents::launcher(&exe, APP_EXE));
+    let listed = allowed.clone();
+    let make = Box::new(move |roots| {
+        let a = pdfcraft_automation::Automation::new();
+        let a = match &root {
+            Some(root) => a.with_root(root).map_err(|e| format!("--root {}: {e}", root.display()))?,
+            None => a,
+        };
+        // `--allow-commands` holds every route's session, the window's included.
+        Ok(a.with_automation_roots(roots).with_allowed_tools(allowed.clone()))
+    });
+    let mut server = pdfcraft_automation::mcp::McpServer::routed(LiveSessions::new(cfg, make).with_allowed_tools(listed)).with_compact(compact);
+    let _ = writeln!(
+        std::io::stderr().lock(),
+        "pdfcraft-cli: MCP server on stdio (protocol {}{}); the open PdfCraft window while AI agents may use it (ArtCraft Launcher › Settings › AI agents), otherwise a session without a window; close stdin to stop",
         pdfcraft_automation::mcp::PROTOCOL_VERSIONS[0],
         if compact { ", compact tool list" } else { "" }
     );

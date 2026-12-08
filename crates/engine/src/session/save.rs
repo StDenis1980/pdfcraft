@@ -253,9 +253,28 @@ impl Session {
         &self.user_trust
     }
 
-    /// Replace the trusted certificates, revalidate every open document's signatures,
-    /// and rebuild its display copy and renderer to match (working file untouched,
-    /// generation/dirty unchanged: trust alone is not an edit).
+    /// Change the trust store, revalidate every open document's signatures, and rebuild its
+    /// display copy and renderer to match (working file untouched, generation/dirty unchanged:
+    /// trust alone is not an edit). This happens once, however many changes `change` makes:
+    /// revalidating runs chain building and signature verification for every signature, against
+    /// every certificate of every trust list.
+    pub fn update_trust(&mut self, change: impl FnOnce(&mut TrustStore)) {
+        let before = self.trust.certs.iter().map(|c| c.raw.clone()).collect::<Vec<_>>();
+        let mut trust = (*self.trust).clone();
+        change(&mut trust);
+        // Tinta Office fork: the user's own certificates are kept apart from the operating system's,
+        // so a change that sets `certs` outright (the shared setter) updates the user's list too:
+        // the system's certificates that were not the user's already are not the user's now.
+        if trust.certs.iter().map(|c| &c.raw).ne(before.iter()) {
+            let system: std::collections::HashSet<&Vec<u8>> = self.system_trust.iter().map(|c| &c.raw).collect();
+            let user_before: std::collections::HashSet<&Vec<u8>> = self.user_trust.iter().map(|c| &c.raw).collect();
+            self.user_trust = trust.certs.iter().filter(|c| !system.contains(&c.raw) || user_before.contains(&c.raw)).cloned().collect();
+        }
+        self.trust = Arc::new(trust);
+        self.revalidate_signatures();
+    }
+
+    /// Replace the trusted certificates (see [`Session::update_trust`]).
     pub fn set_trusted_certificates(&mut self, certs: Vec<pdfcraft_sign::Certificate>) {
         self.user_trust = certs;
         self.retrust();
@@ -277,7 +296,30 @@ impl Session {
 
     fn retrust(&mut self) {
         let certs = self.user_trust.iter().chain(&self.system_trust).cloned().collect();
-        self.trust = Arc::new(TrustStore { certs });
+        self.update_trust(|trust| trust.certs = certs);
+    }
+
+    /// The trust lists the user loaded (e.g. the EU Trusted Lists' qualified CAs), none by default.
+    /// They are not part of [`Session::trusted_certificates`].
+    pub fn trust_lists(&self) -> &[pdfcraft_sign::trust::TrustList] {
+        &self.trust.lists
+    }
+
+    /// Load `list` (replacing a list of the same name) and revalidate every open document.
+    pub fn add_trust_list(&mut self, list: pdfcraft_sign::trust::TrustList) {
+        self.update_trust(|trust| trust.add_list(list));
+    }
+
+    /// Remove the trust list called `name` and revalidate every open document.
+    pub fn remove_trust_list(&mut self, name: &str) {
+        self.update_trust(|trust| trust.remove_list(name));
+    }
+
+    fn revalidate_signatures(&mut self) {
+        #[cfg(test)]
+        {
+            self.revalidations += 1;
+        }
         for doc in &mut self.docs {
             Self::revalidate(doc, self.trust.clone());
         }

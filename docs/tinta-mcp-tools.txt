@@ -35,6 +35,7 @@ bookmark_move	changes_document,reads_document
 bookmark_rename	changes_document,reads_document
 bookmark_set_page	changes_document,reads_document
 bookmark_set_style	changes_document,reads_document
+bookmark_suggest	reads_document
 command_batch	runs_commands
 command_list	reads_document
 command_run	runs_commands
@@ -78,6 +79,7 @@ doc_export_text	reads_document,writes_disk
 doc_fix_hairlines	changes_document,reads_document
 doc_flatten	changes_document,reads_document
 doc_header_footer	changes_document,reads_document
+doc_header_footers	reads_document
 doc_hidden_info	reads_document
 doc_import_data	changes_document,reads_disk,reads_document
 doc_info	reads_document
@@ -108,6 +110,7 @@ form_actions	reads_document
 form_add_field	changes_document,reads_document
 form_add_field_table	changes_document,reads_document
 form_calculation_order	changes_document,reads_document
+form_copy_field	changes_document,reads_document
 form_delete_field	changes_document,reads_document
 form_detect_fields	changes_document,reads_document
 form_fields	reads_document
@@ -139,12 +142,15 @@ link_open	changes_document,reads_disk,reads_document
 link_run_javascript	changes_document,reads_document,runs_commands
 links_from_urls	changes_document,reads_document
 links_remove	changes_document,reads_document
+measure_angle	changes_document,reads_document
 measure_area	changes_document,reads_document
+measure_diameter	changes_document,reads_document
 measure_distance	changes_document,reads_document
 measure_export	reads_document,writes_disk
 measure_info	reads_document
 measure_list	reads_document
 measure_perimeter	changes_document,reads_document
+measure_radius	changes_document,reads_document
 measure_scale	changes_document,reads_document
 measure_snap	reads_document
 model_add	changes_document,reads_disk,reads_document
