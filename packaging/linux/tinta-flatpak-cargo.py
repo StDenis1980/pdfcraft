@@ -142,10 +142,15 @@ def dedupe_vendor(path: str, lock_path: str | None = None) -> None:
             continue
         prefix, parent, name = match.groups()
         used[name] = used.get(name, 0) + 1
+        if name == "harfbuzz-subset-sys":
+            # Its build script compiles ../../src/harfbuzz-subset.cc, outside the crate folder:
+            # the repository's src goes where that path points, next to the vendor folder.
+            src = re.search(r'"([^"]*)" $', prefix).group(1)
+            commands.append(f'cp -r --reflink=auto "{src}/../../src" "{parent}/../src"')
         if used[name] == 1:
             continue
         new = f"{name}-{used[name]}"
-        item["commands"] = [f'{prefix}"{parent}/{new}"']
+        item["commands"] = [f'{prefix}"{parent}/{new}"'] + commands[1:]
         for follower in sources[i + 1:i + 3]:
             if isinstance(follower, dict) and follower.get("type") == "inline" and follower.get("dest") == f"{parent}/{name}":
                 follower["dest"] = f"{parent}/{new}"

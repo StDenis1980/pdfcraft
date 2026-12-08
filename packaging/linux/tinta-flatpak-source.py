@@ -161,6 +161,9 @@ def main() -> None:
     if f"-p {app}-cli" not in body[build]:
         body[build] += f" -p {app}-cli"
     # Unused `[patch]` entries have no vendored sources offline: see tinta-flatpak-cargo.py.
+    # Without `--locked`: the vendored copies make cargo rewrite Cargo.lock a little, which `--locked`
+    # refuses. Only the locked versions exist offline, so nothing else can be chosen.
+    body[build] = body[build].replace(" --locked", "")
     new_commands = ["      - python3 packaging/linux/tinta-flatpak-cargo.py drop-unused-patches", body[build]]
     i = build + 1
     installs_cli = False
