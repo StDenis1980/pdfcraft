@@ -90,6 +90,7 @@ es	Installation id: {id}	Identificador de la instalación: {id}
 es	Only a fingerprint of the document is sent to the server, never the document.	Solo se envía al servidor una huella del documento, nunca el documento.
 es	Open the reports folder	Abrir la carpeta de informes
 es	Original project (ArtCraft)	Proyecto original (ArtCraft)
+es	Pasted in the same place as the originals	Pegado en el mismo lugar que los originales
 es	Remove this leaf tag from reading order and mark its direct content as an artifact	Quite esta etiqueta hoja del orden de lectura y marque su contenido directo como artefacto
 es	Report a problem	Informar de un problema
 es	Reports go to Tinta Office (report.tintaoffice.com, stored in the EU) and are deleted after 90 days. You can change this at any time in Preferences and delete your reports from the server there. Details: tintaoffice.com/aviso-legal	Los informes van a Tinta Office (report.tintaoffice.com, almacenados en la UE) y se borran a los 90 días. Puedes cambiarlo cuando quieras en Preferencias y borrar allí tus informes del servidor. Detalles: tintaoffice.com/aviso-legal
@@ -367,6 +368,7 @@ uk	Installation id: {id}	Ідентифікатор встановлення: {i
 uk	Only a fingerprint of the document is sent to the server, never the document.	На сервер надсилається лише відбиток документа, а не сам документ.
 uk	Open the reports folder	Відкрити папку звітів
 uk	Original project (ArtCraft)	Оригінальний проєкт (ArtCraft)
+uk	Pasted in the same place as the originals	Вставлено на те саме місце, що й оригінали
 uk	Remove this leaf tag from reading order and mark its direct content as an artifact	Вилучіть цей кінцевий тег із порядку читання та позначте його безпосередній вміст як артефакт
 uk	Report a problem	Повідомити про проблему
 uk	Reports go to Tinta Office (report.tintaoffice.com, stored in the EU) and are deleted after 90 days. You can change this at any time in Preferences and delete your reports from the server there. Details: tintaoffice.com/aviso-legal	Звіти надходять до Tinta Office (report.tintaoffice.com, зберігаються в ЄС) і видаляються через 90 днів. Змінити це можна будь-коли у Параметрах, там само можна видалити свої звіти із сервера. Докладніше: tintaoffice.com/uk/pravova-informatsiia
