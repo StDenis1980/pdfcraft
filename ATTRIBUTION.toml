@@ -2331,3 +2331,36 @@ kind = "icon"
 usage = "UI icon, embedded via crates/ui-egui/src/icon_data.rs"
 sha256 = "327d197328f9feb1f88c36c9db04e9b00fe717d877459f92fcd892f5e4c349fa"
 
+
+[[asset]]
+path = "assets/file-icons/pdf.icns"
+title = "Tinta Office document icon for .pdf files (macOS icon)"
+author = "Tinta Office contributors"
+source = "Contributor-original, drawn in code by packaging/file-icons.py (see assets/file-icons/README.md)"
+licence = "MIT OR Apache-2.0"
+licence_file = "assets/app-icon/LICENSE.txt"
+kind = "icon"
+usage = "File-type icon of the installed app: the ProgID's DefaultIcon on Windows, the hicolor mimetypes icon on Linux, CFBundleTypeIconFile on macOS"
+sha256 = "265cd86ea439daeb93ca6af3cd03c1fa0a8eca172981ffa6aa093c4a2d9822f9"
+
+[[asset]]
+path = "assets/file-icons/pdf.ico"
+title = "Tinta Office document icon for .pdf files (Windows icon, 16-256 px)"
+author = "Tinta Office contributors"
+source = "Contributor-original, drawn in code by packaging/file-icons.py (see assets/file-icons/README.md)"
+licence = "MIT OR Apache-2.0"
+licence_file = "assets/app-icon/LICENSE.txt"
+kind = "icon"
+usage = "File-type icon of the installed app: the ProgID's DefaultIcon on Windows, the hicolor mimetypes icon on Linux, CFBundleTypeIconFile on macOS"
+sha256 = "9ff93a788932b59bf36487b29fc86ccd8c7b1acf9ca7bacbc5fa56abc43bcea0"
+
+[[asset]]
+path = "assets/file-icons/pdf.svg"
+title = "Tinta Office document icon for .pdf files (Linux scalable icon)"
+author = "Tinta Office contributors"
+source = "Contributor-original, drawn in code by packaging/file-icons.py (see assets/file-icons/README.md)"
+licence = "MIT OR Apache-2.0"
+licence_file = "assets/app-icon/LICENSE.txt"
+kind = "icon"
+usage = "File-type icon of the installed app: the ProgID's DefaultIcon on Windows, the hicolor mimetypes icon on Linux, CFBundleTypeIconFile on macOS"
+sha256 = "58d79b00db2ce795dc89badda28fa95b7b76c0c20d23e1527653d4e54d520984"

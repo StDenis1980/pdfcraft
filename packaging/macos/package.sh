@@ -125,6 +125,8 @@ cp "$WORK/bin/pdfcraft" "$APP/Contents/MacOS/$APP_TITLE"
 # executable and registers `pdfcraft-cli mcp` for agents.
 cp "$WORK/bin/pdfcraft-cli" "$APP/Contents/MacOS/pdfcraft-cli"
 cp "$ROOT/assets/app-icon/pdfcraft.icns" "$APP/Contents/Resources/$APP_TITLE.icns"
+# Document icons (CFBundleTypeIconFile in Info.plist.in names them by extension).
+cp "$ROOT"/assets/file-icons/*.icns "$APP/Contents/Resources/"
 # Required embedded-font notices are independent of optional font inputs.
 cp "$ROOT/NOTICE" "$APP/Contents/Resources/NOTICE"
 # The standard About panel (PdfCraft menu > About PdfCraft) shows Credits.rtf under the version:
