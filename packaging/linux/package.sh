@@ -96,6 +96,12 @@ sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$PDFCRAFT_BUILD_DATE/g" \
   "$HERE/$APP_ID.metainfo.xml.in" >"$STAGE/usr/share/metainfo/$APP_ID.metainfo.xml"
 mkdir -p "$STAGE/usr/share/icons"
 cp -R "$ROOT/assets/app-icon/hicolor" "$STAGE/usr/share/icons/"
+# Document icons for the types the app opens: a hicolor fallback named after each MIME type.
+install -d "$STAGE/usr/share/icons/hicolor/scalable/mimetypes"
+while read -r ext icon; do
+  [[ -z "$ext" || "$ext" == \#* ]] && continue
+  install -Dm644 "$ROOT/assets/file-icons/$ext.svg" "$STAGE/usr/share/icons/hicolor/scalable/mimetypes/$icon.svg"
+done <"$HERE/mime-icons.txt"
 mkdir -p "$STAGE/usr/share/doc/pdfcraft"
 copy_docs "$STAGE/usr/share/doc/pdfcraft"
 # OCR models: the app finds them at <bin>/../share/pdfcraft/models, so in every format below.

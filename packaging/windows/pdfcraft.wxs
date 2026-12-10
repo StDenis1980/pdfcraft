@@ -101,6 +101,7 @@
       <Directory Id="ManufacturerFolder" Name="Tinta Office">
         <Directory Id="INSTALLFOLDER" Name="Tinta PDF">
           <Directory Id="ModelsFolder" Name="models" />
+          <Directory Id="FileIconsFolder" Name="icons" />
         </Directory>
       </Directory>
     </StandardDirectory>
@@ -112,6 +113,7 @@
       <ComponentGroupRef Id="CraftFontLicences" />
       <?endif ?>
       <ComponentGroupRef Id="PdfcraftFiles" />
+      <ComponentGroupRef Id="PdfcraftFileIcons" />
       <ComponentGroupRef Id="PdfcraftModels" />
     </Feature>
   </Package>
@@ -138,9 +140,12 @@
              Tinta PDF entry to pick was the advertised Start Menu shortcut, which Windows can't
              run as a file handler ("This app can't run on your PC"). -->
         <RegistryValue Root="HKLM" Key="Software\Classes\TintaPDF.Document" Value="PDF Document" Type="string" />
-        <!-- A negative index selects the stable icon resource ID, rather than its position.
-             Resource 1 is the app icon; resource 2 is the PDF document (build.rs). -->
-        <RegistryValue Root="HKLM" Key="Software\Classes\TintaPDF.Document\DefaultIcon" Value="&quot;[#PdfcraftExe]&quot;,-2" Type="string" />
+        <!-- The file icon is a Tinta Office document icon (assets/file-icons, icons\pdf.ico). -->
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaPDF.Document\DefaultIcon" Value="[#PdfFileIconFile]" Type="string" />
+        <!-- Fallback icon: Explorer looks here only when the extension's own program (its default
+             ProgID) gives no icon, for example after Acrobat or Edge is uninstalled and .pdf has
+             no default left. It never changes which program opens a file or an existing icon. -->
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.pdf\DefaultIcon" Value="[#PdfFileIconFile]" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\TintaPDF.Document\shell\open\command" Value="&quot;[#PdfcraftExe]&quot; &quot;%1&quot;" Type="string" />
         <!-- No overlay on thumbnails and in the preview pane: without TypeOverlay, Windows paints
              the default program's icon (the app icon) over the lower-right corner of every PDF
@@ -253,6 +258,14 @@
       </Component>
       <Component Id="PdfcraftNotice">
         <File Id="PdfcraftNoticeFile" Source="$(var.BinDir)\NOTICE" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Document icons for the file types Tinta PDF opens: one .ico per type, staged by package.ps1
+         from assets\file-icons. The ProgID and the fallback above point here. -->
+    <ComponentGroup Id="PdfcraftFileIcons" Directory="FileIconsFolder">
+      <Component Id="PdfcraftFileIconPdf">
+        <File Id="PdfFileIconFile" Source="$(var.BinDir)\icons\pdf.ico" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 

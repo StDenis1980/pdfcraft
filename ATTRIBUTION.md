@@ -4,7 +4,7 @@
 
 Every asset PdfCraft includes, bundles or uses to build its published material, with its author, source and licence. The policy is in [AGENTS.md](AGENTS.md) §1. The machine-readable list, with the SHA-256 of every asset, is [ATTRIBUTION.toml](ATTRIBUTION.toml). Licence texts are kept beside the assets and summarised in [NOTICE](NOTICE).
 
-## In this repository (146)
+## In this repository (149)
 
 | Asset | Title | Author | Licence | Source | Used for |
 |---|---|---|---|---|---|
@@ -154,6 +154,9 @@ Every asset PdfCraft includes, bundles or uses to build its published material, 
 | `assets/icons/move-horizontal.svg` | Lucide icon "move-horizontal" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/move-horizontal.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/panel-left.svg` | Lucide icon "panel-left" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/panel-left.svg) | UI icon, embedded via crates/ui-egui/src/icon_data.rs |
 | `assets/icons/panel-right.svg` | Lucide icon "panel-right" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/panel-right.svg) | UI icon, embedded via crates/ui-egui/src/icon_data.rs |
+| `assets/file-icons/pdf.icns` | Tinta Office document icon for .pdf files (macOS icon) | Tinta Office contributors | MIT OR Apache-2.0 | Contributor-original, drawn in code by packaging/file-icons.py (see assets/file-icons/README.md) | File-type icon of the installed app: the ProgID's DefaultIcon on Windows, the hicolor mimetypes icon on Linux, CFBundleTypeIconFile on macOS |
+| `assets/file-icons/pdf.ico` | Tinta Office document icon for .pdf files (Windows icon, 16-256 px) | Tinta Office contributors | MIT OR Apache-2.0 | Contributor-original, drawn in code by packaging/file-icons.py (see assets/file-icons/README.md) | File-type icon of the installed app: the ProgID's DefaultIcon on Windows, the hicolor mimetypes icon on Linux, CFBundleTypeIconFile on macOS |
+| `assets/file-icons/pdf.svg` | Tinta Office document icon for .pdf files (Linux scalable icon) | Tinta Office contributors | MIT OR Apache-2.0 | Contributor-original, drawn in code by packaging/file-icons.py (see assets/file-icons/README.md) | File-type icon of the installed app: the ProgID's DefaultIcon on Windows, the hicolor mimetypes icon on Linux, CFBundleTypeIconFile on macOS |
 
 ## Compiled in through dependencies (24)
 
