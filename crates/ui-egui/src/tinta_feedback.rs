@@ -311,7 +311,10 @@ pub fn button(ui: &mut Ui, feedback: &mut Feedback, lang: &str) -> Option<egui::
     if !feedback.available {
         return None;
     }
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::click());
+    // The cell is as tall as the bar and the face sits in its middle, like the other title-bar
+    // buttons; an exact 22 px cell would stick to the top of the bar.
+    let (cell, response) = ui.allocate_exact_size(egui::vec2(22.0, ui.available_height().max(22.0)), egui::Sense::click());
+    let rect = egui::Rect::from_center_size(cell.center(), egui::vec2(22.0, 22.0));
     let visuals = ui.style().interact(&response);
     let painter = ui.painter();
     if response.hovered() {
@@ -910,6 +913,30 @@ mod tests {
         let mut out = ctx.run_ui(input, |ui| fb.show(&ui.ctx().clone(), "es"));
         // A test has no renderer to hand the font and screenshot textures to.
         out.textures_delta.clear();
+    }
+
+    /// The smiling face sits in the vertical middle of the bar it is in, like the other title-bar
+    /// buttons, not at its top.
+    #[test]
+    fn the_button_is_centred_in_a_tall_bar() {
+        let ctx = egui::Context::default();
+        let mut fb = Feedback { available: true, ..Feedback::default() };
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let bar = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(200.0, 40.0));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::right_to_left(egui::Align::Min)), |ui| {
+                let _ = button(ui, &mut fb, "en");
+            });
+        });
+        out.textures_delta.clear();
+        let face = out
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Circle(c) if c.radius > 5.0 => Some(c.center),
+                _ => None,
+            })
+            .expect("the face is drawn");
+        assert!((face.y - 20.0).abs() < 0.5, "the face is {} px from the bar's middle", (face.y - 20.0).abs());
     }
 
     fn shot(w: usize, h: usize) -> Arc<ColorImage> {
