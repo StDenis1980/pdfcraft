@@ -26,6 +26,7 @@ pub mod addon_manifest;
 pub mod addons;
 pub mod confidence;
 mod ink;
+pub mod languages;
 pub mod lexicon;
 pub mod merge;
 mod ocrs;
@@ -38,7 +39,8 @@ mod tinta;
 pub use confidence::{ConfidenceBand, band_for, is_suspect, low_confidence};
 pub use merge::{MergeStrategy, StrategyOutcome, mean_confidence, recognize_with_strategy, rover_merge};
 pub use ocrs::{
-    ALPHABET, DETECTION_MODEL, DETECTION_MODEL_SHA256, LANGUAGES, Models, Ocr, OcrsRecognizer, RECOGNITION_MODEL, RECOGNITION_MODEL_SHA256,
+    ALPHABET, DETECTION_MODEL, DETECTION_MODEL_SHA256, LANGUAGES, MODEL_PAIRS, Models, Ocr, OcrsRecognizer, RECOGNITION_MODEL,
+    RECOGNITION_MODEL_SHA256,
 };
 pub use tinta::{Turn, language_available, text_amount, turn_image};
 

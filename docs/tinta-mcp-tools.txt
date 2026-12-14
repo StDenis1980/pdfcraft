@@ -8,6 +8,7 @@ accessibility_find_untagged	reads_document
 accessibility_fix	changes_document,reads_document
 accessibility_layout_table_to_blocks	changes_document,reads_document
 accessibility_mark_tag_artifact	changes_document,reads_document
+accessibility_mark_untagged_artifact	changes_document,reads_document
 accessibility_move_tag	changes_document,reads_document
 accessibility_report	reads_document,writes_disk
 accessibility_review_html	writes_disk
@@ -69,6 +70,7 @@ doc_compare	reads_document
 doc_compare_mark	changes_document,reads_document
 doc_compare_report	reads_document,writes_disk
 doc_convert_colours	changes_document,reads_document
+doc_convert_spots	changes_document,reads_document
 doc_create	other_program,reads_disk
 doc_create_multiple	other_program,reads_disk,writes_disk
 doc_export_all_images	reads_document,writes_disk
@@ -96,6 +98,7 @@ doc_reduce	reads_document,writes_disk
 doc_remove_hidden	changes_document,reads_document
 doc_remove_marks	changes_document,reads_document
 doc_rename	changes_document,reads_document,writes_disk
+doc_rename_ink	changes_document,reads_document
 doc_revisions	changes_document,reads_document
 doc_save	reads_document,writes_disk
 doc_set_info	changes_document,reads_document
@@ -147,6 +150,11 @@ measure_area	changes_document,reads_document
 measure_diameter	changes_document,reads_document
 measure_distance	changes_document,reads_document
 measure_export	reads_document,writes_disk
+measure_group_add	changes_document,reads_document
+measure_group_assign	changes_document,reads_document
+measure_group_delete	changes_document,reads_document
+measure_group_rename	changes_document,reads_document
+measure_groups	reads_document
 measure_info	reads_document
 measure_list	reads_document
 measure_perimeter	changes_document,reads_document
@@ -160,6 +168,8 @@ object_list	reads_document
 object_move	changes_document,reads_document
 object_paste	changes_document,reads_document
 ocr_dictionary	reads_disk,writes_disk
+ocr_engines	
+ocr_models	
 ocr_recognize	changes_document,reads_document,writes_disk
 ocr_recognize_files	reads_disk,writes_disk
 ocr_review_apply	changes_document,reads_document,writes_disk
@@ -189,6 +199,7 @@ page_transition_set	changes_document,reads_document
 pdfa_convert	changes_document,reads_document
 pdfa_verify	reads_document
 print_color_profiles	reads_disk
+print_inks	reads_document
 print_readiness	reads_document
 printer_options	print
 printer_papers	print
