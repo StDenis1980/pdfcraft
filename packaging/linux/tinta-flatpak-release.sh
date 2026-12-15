@@ -11,9 +11,11 @@
 # Result: ~/tinta-flatpak/<NAME>/*.flatpak, SHA256SUMS-flatpak.txt, logs/.
 # Needs flatpak, flatpak-builder (on Vilna OS the ~/bin wrapper around org.flatpak.Builder works),
 # git, curl and the network (the freedesktop runtime comes from Flathub).
+# ONLY="pdfcraft wordcraft" limits the run to those repos (bundles already built stay).
 # RELEASES lines: repo slug version commit. The default is Preview 5 (2026-12-15).
 set -u
 NAME="${NAME:-preview5}"
+ONLY="${ONLY:-}"
 RELEASES="${RELEASES:-pdfcraft pdf 0.23.1 7c17b3e9
 wordcraft texto 0.20.2 522e43c9
 gridcraft calculo 0.20.0 70be5d74
@@ -32,11 +34,12 @@ done
 fail=0
 while read -r repo slug ver sha; do
   [ -z "$repo" ] && continue
+  if [ -n "$ONLY" ] && [[ " $ONLY " != *" $repo "* ]]; then continue; fi
   echo "==== $repo $ver ($(date +%T))"
   if [ ! -d "$SRC/$repo/.git" ]; then
     git clone -q "https://github.com/StDenis1980/$repo" "$SRC/$repo" || { echo "GIT FAIL $repo"; fail=1; continue; }
   fi
-  git -C "$SRC/$repo" fetch -q origin && git -C "$SRC/$repo" checkout -q --detach "$sha" \
+  git -C "$SRC/$repo" fetch -q origin && git -C "$SRC/$repo" checkout -q --force --detach "$sha" \
     || { echo "GIT FAIL $repo $sha"; fail=1; continue; }
   file="tinta-$slug-$ver-linux-x86_64.tar.gz"
   tarball="$OUT/tarballs/$file"
@@ -45,7 +48,13 @@ while read -r repo slug ver sha; do
       && mv "$tarball.part" "$tarball" || { echo "DOWNLOAD FAIL $file (is release v$ver published?)"; fail=1; continue; }
   fi
   if [ "$repo" = ibercorreo ]; then script=packaging/linux/flatpak-bundle.sh; args=("$tarball")
-  else script=packaging/linux/tinta-flatpak.sh; args=(bundle "$tarball"); fi
+  else
+    script=packaging/linux/tinta-flatpak.sh; args=(bundle "$tarball")
+    # bundle refuses committed manifests that drifted from the scripts (a sync can leave the
+    # Flathub from-source one behind); regenerate them in this throwaway checkout first.
+    (cd "$SRC/$repo" && bash "$script" generate) >"$OUT/logs/$repo.generate.log" 2>&1 \
+      || { echo "GENERATE FAIL $repo (see $OUT/logs/$repo.generate.log)"; tail -15 "$OUT/logs/$repo.generate.log"; fail=1; continue; }
+  fi
   if (cd "$SRC/$repo" && DIST="$OUT" bash "$script" "${args[@]}") >"$OUT/logs/$repo.log" 2>&1; then
     echo "OK $repo"
   else
