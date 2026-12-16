@@ -198,7 +198,11 @@ pub fn offered_languages(engine: EngineChoice, addon: Option<&[String]>) -> Vec<
 pub fn unread_languages(language: &str, engine: EngineChoice, addon: Option<&[String]>) -> Result<Vec<String>, String> {
     let offered = offered_languages(engine, addon);
     let codes = pdfcraft_ocr::languages::parse_set(language)?;
-    Ok(codes.into_iter().filter(|c| !offered.iter().any(|o| o.eq_ignore_ascii_case(c))).collect())
+    // The built-in models read a code with a region (`pt-BR`, `pt-PT`) as its language; Tesseract
+    // and an add-on read only the codes they state.
+    let regional = addon.is_none() && engine != EngineChoice::Tesseract;
+    let reads = |c: &str| offered.iter().any(|o| o.eq_ignore_ascii_case(c));
+    Ok(codes.into_iter().filter(|c| !(reads(c) || regional && reads(&pdfcraft_ocr::languages::primary(c)))).collect())
 }
 
 /// Refuse a set of languages (`en+fr`) the chosen engine does not read in full, and any code an
@@ -354,6 +358,19 @@ pub(crate) fn addon_recognizer(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Portuguese of Brazil and of Portugal is Portuguese for the built-in models, alone or in a
+    /// set; Tesseract and an add-on read only the codes they state.
+    #[test]
+    fn regional_portuguese_is_read_as_portuguese_by_the_built_in_models() {
+        for engine in [EngineChoice::Ocrs, EngineChoice::Auto] {
+            for set in ["pt", "pt-BR", "pt_PT", "en+pt-br", "pt-PT+es"] {
+                assert_eq!(unread_languages(set, engine, None).unwrap(), Vec::<String>::new(), "{engine:?} {set}");
+            }
+            assert_eq!(unread_languages("pt-BR+xx-YY", engine, None).unwrap(), ["xx-yy"], "only the unknown language is left");
+        }
+        assert_eq!(unread_languages("pt-br", EngineChoice::Ocrs, Some(&["pt".to_string()])).unwrap(), ["pt-br"], "an add-on states its codes");
+    }
 
     fn entry(name: &str, engine: &str, why_not: Option<&str>) -> EngineEntry {
         EngineEntry {

@@ -43,6 +43,19 @@ pub fn parse_set(language: &str) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// The language of a code that names a region or script too, as the built-in models know it:
+/// `pt-BR`, `pt_PT` and `PT` are `pt`, `por` is `pt`, `es-MX` is `es`. Any other code is lower-cased
+/// and kept (`chi_sim` is `chi`: the built-in models read no such language either way).
+#[must_use]
+pub fn primary(code: &str) -> String {
+    let lower = code.trim().to_ascii_lowercase();
+    let base = lower.split(['-', '_']).next().unwrap_or_default();
+    match base {
+        "por" => "pt".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -62,5 +75,13 @@ mod tests {
         let nine = ["a", "b", "c", "d", "e", "f", "g", "h", "i"].join("+");
         assert!(parse_set(&nine).unwrap_err().contains("at most 8"));
         assert_eq!(parse_set(&(nine.replace("+i", "+a"))).unwrap().len(), 8, "a repeat does not count twice");
+    }
+
+    #[test]
+    fn a_code_with_a_region_names_its_language() {
+        for code in ["pt", "PT", "pt-BR", "pt_PT", " pt-pt ", "por"] {
+            assert_eq!(primary(code), "pt", "{code:?}");
+        }
+        assert_eq!((primary("es-MX"), primary("uk"), primary("en")), ("es".into(), "uk".into(), "en".into()));
     }
 }
