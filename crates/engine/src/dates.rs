@@ -980,6 +980,23 @@ mod tests {
         }
     }
 
+    /// Portuguese writes months and weekdays in lower case (Brazil and Portugal alike), with the
+    /// accents of `março`, `terça-feira` and `sábado`, and the two date languages are told apart.
+    #[test]
+    fn both_portuguese_date_languages_write_lower_case_names() {
+        assert_eq!(in_lang("dddd, d \\de mmmm \\de yyyy", "pt-br"), "sábado, 7 de março de 2026");
+        assert_eq!(in_lang("dddd, d \\de mmmm \\de yyyy", "pt-pt"), "sábado, 7 de março de 2026");
+        assert_eq!(in_lang("ddd d mmm", "pt-pt"), "sáb 7 mar");
+        for code in ["pt-br", "pt-pt"] {
+            let l = date_language(code).unwrap_or_else(|| panic!("{code} is a date language"));
+            assert_eq!(l.code, code);
+            for name in l.months.iter().chain(&l.months_short).chain(&l.days).chain(&l.days_short) {
+                assert!(name.chars().next().is_some_and(char::is_lowercase), "{code}: {name}");
+            }
+        }
+        assert_eq!(date_language("PT-PT").map(|l| l.code), Some("pt-pt"));
+    }
+
     #[test]
     fn czech_and_russian_months_change_after_a_day() {
         assert_eq!(in_lang("d. mmmm yyyy", "cs"), "7. března 2026");

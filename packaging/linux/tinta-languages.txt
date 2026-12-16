@@ -15,3 +15,4 @@ ca@valencia
 gl
 eu
 pt
+pt_BR

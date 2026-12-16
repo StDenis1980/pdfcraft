@@ -92,7 +92,8 @@ impl Ocr {
 
     /// Recognise the text in an image written in `language` (a code from [`LANGUAGES`]).
     pub fn recognize_language(&self, pixels: &[u8], width: u32, height: u32, language: &str) -> Result<Vec<Line>, OcrError> {
-        self.read_language(pixels, width, height, language, true)
+        // `pt-BR` and `pt-PT` are Portuguese: word lists and fixes go by the language alone.
+        self.read_language(pixels, width, height, &crate::languages::primary(language), true)
     }
 
     /// [`Ocr::recognize_language`]; with `again`, a page that shows a mark in light ink across

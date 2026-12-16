@@ -15,6 +15,7 @@ ca@valencia	PDF Editor	Editor de PDF
 gl	PDF Editor	Editor de PDF
 eu	PDF Editor	PDF editorea
 pt	PDF Editor	Editor de PDF
+pt_BR	PDF Editor	Editor de PDF
 uk	Read, organize, combine, split and secure PDFs	Читайте, упорядковуйте, об'єднуйте, розділяйте й захищайте PDF
 es	Read, organize, combine, split and secure PDFs	Lee, organiza, combina, divide y protege archivos PDF
 pl	Read, organize, combine, split and secure PDFs	Czytaj, porządkuj, łącz, dziel i zabezpieczaj pliki PDF
@@ -29,6 +30,7 @@ ca@valencia	Read, organize, combine, split and secure PDFs	Llegiu, organitzeu, c
 gl	Read, organize, combine, split and secure PDFs	Le, organiza, combina, divide e protexe PDF
 eu	Read, organize, combine, split and secure PDFs	Irakurri, antolatu, konbinatu, zatitu eta babestu PDFak
 pt	Read, organize, combine, split and secure PDFs	Leia, organize, combine, divida e proteja PDF
+pt_BR	Read, organize, combine, split and secure PDFs	Leia, organize, combine, divida e proteja PDFs
 uk	pdf;viewer;editor;annotate;sign;forms;merge;split;	pdf;переглядач;редактор;примітки;підпис;форми;об'єднати;розділити;документ;
 es	pdf;viewer;editor;annotate;sign;forms;merge;split;	pdf;visor;editor;anotar;firmar;formularios;combinar;dividir;documento;
 pl	pdf;viewer;editor;annotate;sign;forms;merge;split;	pdf;przeglądarka;edytor;adnotacje;podpis;formularze;scalanie;dzielenie;dokument;
@@ -43,6 +45,7 @@ ca@valencia	pdf;viewer;editor;annotate;sign;forms;merge;split;	pdf;visualitzador
 gl	pdf;viewer;editor;annotate;sign;forms;merge;split;	pdf;visor;editor;anotar;asinar;formularios;combinar;dividir;documento;
 eu	pdf;viewer;editor;annotate;sign;forms;merge;split;	pdf;ikustailea;editorea;oharrak;sinatu;inprimakiak;konbinatu;zatitu;dokumentua;
 pt	pdf;viewer;editor;annotate;sign;forms;merge;split;	pdf;visualizador;editor;anotar;assinar;formulários;combinar;dividir;documento;
+pt_BR	pdf;viewer;editor;annotate;sign;forms;merge;split;	pdf;visualizador;editor;anotar;assinar;formulários;mesclar;dividir;documento;
 uk	A PDF open with its threaded comments	Відкритий PDF з обговореннями в коментарях
 es	A PDF open with its threaded comments	Un PDF abierto con sus hilos de comentarios
 pl	A PDF open with its threaded comments	Otwarty plik PDF z wątkami komentarzy
@@ -57,6 +60,7 @@ ca@valencia	A PDF open with its threaded comments	Un PDF obert amb els seus fils
 gl	A PDF open with its threaded comments	Un PDF aberto cos seus fíos de comentarios
 eu	A PDF open with its threaded comments	PDF bat irekita, bere iruzkin-hariekin
 pt	A PDF open with its threaded comments	Um PDF aberto com os seus tópicos de comentários
+pt_BR	A PDF open with its threaded comments	Um PDF aberto com seus comentários encadeados
 uk	PdfCraft is an open-source PDF workbench. Read, comment on, fill in and sign PDFs; organize, combine and split pages; edit, redact, protect and export documents.	Tinta PDF — відкрита програма для роботи з PDF. Читайте, коментуйте, заповнюйте й підписуйте PDF; упорядковуйте, об'єднуйте й розділяйте сторінки; редагуйте, приховуйте конфіденційне, захищайте й експортуйте документи.
 es	PdfCraft is an open-source PDF workbench. Read, comment on, fill in and sign PDFs; organize, combine and split pages; edit, redact, protect and export documents.	Tinta PDF es un programa de código abierto para trabajar con PDF. Lee, comenta, rellena y firma PDF; organiza, combina y divide páginas; edita, oculta información confidencial, protege y exporta documentos.
 pl	PdfCraft is an open-source PDF workbench. Read, comment on, fill in and sign PDFs; organize, combine and split pages; edit, redact, protect and export documents.	Tinta PDF to otwarty program do pracy z plikami PDF. Czytaj, komentuj, wypełniaj i podpisuj pliki PDF; porządkuj, łącz i dziel strony; edytuj, zaczerniaj poufne treści, zabezpieczaj i eksportuj dokumenty.
@@ -71,6 +75,7 @@ ca@valencia	PdfCraft is an open-source PDF workbench. Read, comment on, fill in 
 gl	PdfCraft is an open-source PDF workbench. Read, comment on, fill in and sign PDFs; organize, combine and split pages; edit, redact, protect and export documents.	Tinta PDF é un programa de código aberto para traballar con PDF. Le, comenta, enche e asina PDF; organiza, combina e divide páxinas; edita, oculta información confidencial, protexe e exporta documentos.
 eu	PdfCraft is an open-source PDF workbench. Read, comment on, fill in and sign PDFs; organize, combine and split pages; edit, redact, protect and export documents.	Tinta PDF PDFekin lan egiteko kode irekiko programa da. Irakurri, iruzkindu, bete eta sinatu PDFak; antolatu, konbinatu eta zatitu orriak; editatu, ezkutatu informazio konfidentziala, babestu eta esportatu dokumentuak.
 pt	PdfCraft is an open-source PDF workbench. Read, comment on, fill in and sign PDFs; organize, combine and split pages; edit, redact, protect and export documents.	O Tinta PDF é um programa de código aberto para trabalhar com PDF. Leia, comente, preencha e assine PDF; organize, combine e divida páginas; edite, oculte informação confidencial, proteja e exporte documentos.
+pt_BR	PdfCraft is an open-source PDF workbench. Read, comment on, fill in and sign PDFs; organize, combine and split pages; edit, redact, protect and export documents.	O Tinta PDF é um programa de código aberto para trabalhar com PDFs. Leia, comente, preencha e assine PDFs; organize, combine e divida páginas; edite, oculte informações confidenciais, proteja e exporte documentos.
 uk	pdf;viewer;annotate;forms;	pdf;переглядач;примітки;форми;
 es	pdf;viewer;annotate;forms;	pdf;visor;anotar;formularios;
 pl	pdf;viewer;annotate;forms;	pdf;przeglądarka;adnotacje;formularze;
@@ -85,3 +90,4 @@ ca@valencia	pdf;viewer;annotate;forms;	pdf;visualitzador;anotar;formularis;
 gl	pdf;viewer;annotate;forms;	pdf;visor;anotar;formularios;
 eu	pdf;viewer;annotate;forms;	pdf;ikustailea;oharrak;inprimakiak;
 pt	pdf;viewer;annotate;forms;	pdf;visualizador;anotar;formulários;
+pt_BR	pdf;viewer;annotate;forms;	pdf;visualizador;anotar;formulários;

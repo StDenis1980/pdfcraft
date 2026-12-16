@@ -33,7 +33,8 @@ pub enum Script {
 impl Script {
     /// The script `language` (ISO 639-1) is read with, or `None` for the ocrs model (English).
     pub fn for_language(language: &str) -> Option<Script> {
-        match language {
+        // A code with a region (`pt-BR`, `pt_PT`) is read as its language.
+        match crate::languages::primary(language).as_str() {
             "es" | "ca" | "gl" | "eu" | "fr" | "de" | "it" | "pt" => Some(Script::Latin),
             "uk" | "ru" | "be" | "bg" => Some(Script::Cyrillic),
             _ => None,
@@ -326,6 +327,16 @@ mod tests {
         assert_eq!(Script::for_language("uk"), Some(Script::Cyrillic));
         assert_eq!(Script::for_language("ca"), Some(Script::Latin));
         assert_eq!(Script::for_language("en"), None);
+    }
+
+    /// Both Portuguese variants (and the 639-2 code) read with the Latin model, whose dictionary
+    /// holds the letters Portuguese adds to ASCII.
+    #[test]
+    fn portuguese_of_either_country_is_read_with_the_latin_model() {
+        for code in ["pt", "pt-BR", "pt-PT", "pt_br", "PT-pt", "por"] {
+            assert_eq!(Script::for_language(code), Some(Script::Latin), "{code}");
+        }
+        assert_eq!(Script::for_language("en-GB"), None, "English stays with the ocrs models");
     }
 
     #[test]
