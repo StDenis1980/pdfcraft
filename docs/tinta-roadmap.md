@@ -107,3 +107,15 @@ Rules: upstream first (fixes useful to everyone go to storytold as PRs); every c
 automated tests and updated docs in the same PR; files people exchange (.docx, .xlsx, .pptx, PDF)
 come first; Spain and Ukraine first (UI language, spelling, number/date formats, national
 certificates).
+
+## Road to 100% (2026-12-16, levels approved by the owner)
+
+Levels: **A** = public beta 4 Feb 2027, at least 90% of the essentials, signed builds. **B** = version 1.0, end of 2027, at least 90% of mainstream features. **C** = full parity, 2028 and later, mostly through upstream sync. Hours are upstream agent-hour estimates from `docs/gaps.md` where given. Task IDs match the owner's task board.
+
+Upstream full parity estimate: 780–1400 h.
+
+- **A** (PDF-A1…A5): signed builds; real-file corpus and fuzz re-run after each sync; page/text-edit correctness gaps from `docs/gaps.md`; pt-PT/pt-BR OCR and UI check.
+- **B** (PDF-B1…B8): PDF/A, text editing, forms and signatures (including DNIe), accessibility tree, large-file speed.
+- **C** (PDF-C1…C5): Word/Excel export, full redaction and preflight, advanced print production, remaining upstream parity.
+
+Details and owners: the "Задачі до 100%" tab of the planning document.
