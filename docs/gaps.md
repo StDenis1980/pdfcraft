@@ -328,6 +328,14 @@ update the numbers.
   Saving still peaks at three copies (the saved file is assembled in memory beside the working
   one), and display appearances for comments without one add a copy. A 100,000-page file (28 MB)
   opens at 403 MiB in 5.5 s and each edit re-inspects it for ≈ 5 s.
+- **Measured 2026-12-18** (release `pdfcraft-cli info`, 4-core Linux container, synthetic files with
+  one flat page tree and a one-line page each): 1,000 pages 0.1 s / 20 MiB; 20,000 pages 1.5 s /
+  109 MiB; 60,000 pages 4.5 s / 297 MiB; 70,000 pages 6.1 s / 354 MiB, so open time grows about
+  linearly (≈ 80 µs a page). A flat tree of 100,000 pages is refused ("no readable page tree"): the
+  vendored `hayro-syntax` caps page-tree work at 100,000 nodes (`MAX_PAGE_TREE_WORK`, craft-libs),
+  and each page counts, so only a balanced tree reaches that size. The CLI refuses a file over
+  512 MiB (`apps/pdfcraft-cli/src/commands.rs`), as `doc_open` does; a 400 MiB file opens at
+  413 MiB peak.
 - **Blocked part:** reading a GB file from disk on demand (`ByteSource`) needs every reader to
   take ranges, but the `hayro` renderer parses one contiguous buffer (`Pdf::new(PdfData)`), so it
   waits on gap 2's renderer decision. Until then the budget is one copy of the file to view and two
