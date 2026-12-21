@@ -117,7 +117,7 @@ def main() -> None:
         "#   packaging/linux/tinta-flatpak.sh cargo-sources",
         "#   flatpak-builder --user --install --force-clean build-flatpak packaging/linux/flatpak/<this file>",
         "#",
-        "# Keep runtime, runtime-version and sdk equal to the .bundle.yml beside it (both are generated",
+        "# Keep runtime, runtime-version and sdk equal to the .bundle.yaml beside it (both are generated",
         "# from the release's manifests, which packaging-lint keeps equal).",
     ]
     body = lines[start:]

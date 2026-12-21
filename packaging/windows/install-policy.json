@@ -325,5 +325,5 @@
       "\"[#PdfcraftExe]\" --create-images \"%1\""
     ]
   ],
-  "mode": "dualScope"
+  "mode": "perMachine"
 }
