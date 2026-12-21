@@ -173,7 +173,15 @@ fn compare_filters_hide_text_or_visual_changes() {
 
 #[test]
 fn pdfa_dialog_verifies_and_converts() {
-    let doc = Session::new().create_from_text("t", "Keep forever").unwrap().to_vec();
+    // Save as PDF/A embeds a font the file lacks when it can, so the finding left over is one it
+    // cannot fix: a Helvetica with no /Encoding, whose codes mean what the font's own encoding says.
+    let doc = pdfcraft_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>")
+        .stream("", "BT /F1 14 Tf 20 100 Td (Keep forever) Tj ET")
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+        .build();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
