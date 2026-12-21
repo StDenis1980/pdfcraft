@@ -39,13 +39,16 @@ while read -r repo slug ver sha; do
   if [ ! -d "$SRC/$repo/.git" ]; then
     git clone -q "https://github.com/StDenis1980/$repo" "$SRC/$repo" || { echo "GIT FAIL $repo"; fail=1; continue; }
   fi
-  git -C "$SRC/$repo" fetch -q origin && git -C "$SRC/$repo" checkout -q --force --detach "$sha" \
-    || { echo "GIT FAIL $repo $sha"; fail=1; continue; }
+  if ! { git -C "$SRC/$repo" fetch -q origin && git -C "$SRC/$repo" checkout -q --force --detach "$sha"; }; then
+    echo "GIT FAIL $repo $sha"; fail=1; continue
+  fi
   file="tinta-$slug-$ver-linux-x86_64.tar.gz"
   tarball="$OUT/tarballs/$file"
   if [ ! -s "$tarball" ]; then
-    curl -fL --retry 3 -o "$tarball.part" "https://github.com/StDenis1980/$repo/releases/download/v$ver/$file" \
-      && mv "$tarball.part" "$tarball" || { echo "DOWNLOAD FAIL $file (is release v$ver published?)"; fail=1; continue; }
+    if ! { curl -fL --retry 3 -o "$tarball.part" "https://github.com/StDenis1980/$repo/releases/download/v$ver/$file" \
+      && mv "$tarball.part" "$tarball"; }; then
+      echo "DOWNLOAD FAIL $file (is release v$ver published?)"; fail=1; continue
+    fi
   fi
   if [ "$repo" = ibercorreo ]; then script=packaging/linux/flatpak-bundle.sh; args=("$tarball")
   else
