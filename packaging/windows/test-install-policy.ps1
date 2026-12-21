@@ -21,6 +21,9 @@ foreach ($arch in $Architectures) {
     [void](New-Item -ItemType Directory -Force -Path ([IO.Path]::GetDirectoryName($destination)))
     Set-Content -LiteralPath $destination -Encoding Ascii -Value 'NON-EXECUTABLE MSI METADATA TEST FIXTURE'
   }
+  # The WiX source installs one document icon per type from icons\ (package.ps1 stages them the same way).
+  [void](New-Item -ItemType Directory -Force -Path (Join-Path $stage 'icons'))
+  Copy-Item (Join-Path $root 'assets\file-icons\*.ico') (Join-Path $stage 'icons')
   foreach ($folder in @('docs','models','notices')) {
     $path = Join-Path $stage $folder
     [void](New-Item -ItemType Directory -Force -Path $path)

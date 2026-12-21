@@ -91,7 +91,7 @@ the most ready apps), **3** = 2027 (1.0). Dates are indicative.
 | GitHub Actions | 1 | GitHub disabled Actions in pdfcraft, wordcraft and deckcraft; ask GitHub Support. Until then, run the gates locally. |
 | Releases | 1 | A preview every month for all five apps, release notes in es/uk/en, one build script. |
 | Linux | 1 | AppImage + .deb with Tinta names for all five (built in the cloud); a Flatpak bundle from Preview 3, Flathub in stage 2. **PDF: test build done 2026-10-28** (`packaging/linux/package.sh` already applies the Tinta identity). Built in the cloud with `cargo zigbuild --target x86_64-unknown-linux-gnu.2.35` so it runs on glibc 2.35 and newer (Ubuntu 22.04+, Debian 12+, Fedora 36+), then `package.sh --skip-build` with `CROSS_TARGET=x86_64-unknown-linux-gnu`; the .deb installs, finds the OCR models and the AppImage opens (checked under Xvfb). On X11 the app needs libxkbcommon-x11 (now recommended by the packages). |
-| Flatpak | 1 (bundle), 2 (Flathub) | Bundle manifest under the Tinta id (`packaging/linux/flatpak/io.github.stdenis1980.tintapdf.bundle.yml`, generated from upstream's by `packaging/linux/tinta-flatpak.sh generate`; `tinta-flatpak.sh bundle` turns the Linux tarball into a `.flatpak`). Requested by Vilna OS (tintaoffice-web#14): bundles in releases by April 2027; Flathub only with Denys's approval. |
+| Flatpak | 1 (bundle), 2 (Flathub) | Bundle manifest under the Tinta id (`packaging/linux/flatpak/io.github.stdenis1980.tintapdf.bundle.yaml`, generated from upstream's by `packaging/linux/tinta-flatpak.sh generate`; `tinta-flatpak.sh bundle` turns the Linux tarball into a `.flatpak`). Requested by Vilna OS (tintaoffice-web#14): bundles in releases by April 2027; Flathub only with Denys's approval. |
 | Windows installers | 1 | Desktop shortcuts for Texto and Calculo; Presenta registered for .pptx. |
 | Code signing | 2 | Windows: Certum Open Source (decided 2026-11-03; registration early January 2027, scripts exist), macOS (Apple Developer + notarization). Owner decision and payment. |
 | Automated tests | 1–2 | Coverage audit per app; tests for every fork change (brand, languages, installers); a smoke test of each release installer on Windows; investigate the flaky tests upstream. |
@@ -119,3 +119,11 @@ Upstream full parity estimate: 780–1400 h.
 - **C** (PDF-C1…C5): Word/Excel export, full redaction and preflight, advanced print production, remaining upstream parity.
 
 Details and owners: the "Задачі до 100%" tab of the planning document.
+
+## Search without accents (2026-12-21)
+
+Find, Search & Redact by text and find and replace now ignore accents on Latin letters when "match case" is off: typing "Alcala" finds "Alcalá" and "garcia" finds "GARCÍA" (redacting a name typed without its accent no longer leaves the accented spelling). Letters that are their own letter stay apart: `ñ` and `ç`, and Ukrainian `й`, `ї`, `є`, `ґ` (и does not find й). "Match case" keeps the search exact. Code: `fold_accents` in `crates/render/src/text.rs`, used by `crates/render/src/text/search.rs`; tests in `crates/render/tests/it/search.rs`.
+
+## Save as PDF/A embeds missing fonts (2026-12-21)
+
+Standards ▸ Save as PDF/A used to leave "The font Helvetica isn't embedded" as the one problem it could not fix, so a PDF written with Helvetica, Arial or Times and no font program could not be archived (the form Spanish administrations and courts ask for). It now embeds a stand-in face for every simple Type 1 or TrueType font that has no program and a WinAnsi or MacRoman encoding: same codes and text, `/Widths` read from the embedded face (ISO 19005-2, 6.2.11.5). The face is Liberation when the build has craft-fonts' Latin set (same metrics as Helvetica, Times and Courier), else the bundled Inter, which changes letter shapes and spacing slightly. Not done: fonts with no encoding or a symbolic one, CID-keyed (Type 0) fonts, Type 3. Code: `crates/fonts/src/substitute_embed.rs`, called from `Edit::ConvertPdfA`; test `save_as_pdfa_embeds_a_font_the_file_does_not_carry`. Next: PDF/A-1b (the level most Spanish administrations name) and an output intent for CMYK files.

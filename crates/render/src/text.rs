@@ -101,6 +101,30 @@ pub fn fold_case(s: &str) -> String {
     out
 }
 
+/// `s` with each precomposed accented Latin letter written as its plain letter, one character for
+/// one character: `é` and `Å` become `e` and `A`, so "Alcala" finds "Alcalá" and "garcia" finds
+/// "GARCÍA". Letters that are a letter of their own in Spanish, Catalan or Portuguese stay: `ñ`
+/// (ano is not año) and `ç`. Only a letter whose decomposition is an ASCII letter with combining
+/// marks changes, so Cyrillic `й` and `ї` (not `и` and `і`), Greek tonos and letters with no
+/// decomposition (`ł`, `ø`) stay as they are. Used by the case-insensitive search, whose "match case"
+/// switch is the way to search exactly.
+pub fn fold_accents(s: &str) -> String {
+    use unicode_normalization::char::{decompose_canonical, is_combining_mark};
+    s.chars()
+        .map(|c| {
+            if c.is_ascii() || matches!(c, 'ñ' | 'Ñ' | 'ç' | 'Ç') {
+                return c;
+            }
+            let mut parts = Vec::with_capacity(3);
+            decompose_canonical(c, |p| parts.push(p));
+            match parts.as_slice() {
+                [base, marks @ ..] if !marks.is_empty() && base.is_ascii_alphabetic() && marks.iter().all(|m| is_combining_mark(*m)) => *base,
+                _ => c,
+            }
+        })
+        .collect()
+}
+
 /// Byte ranges in `text` where `needle` occurs, with the find bar's rules ([`PageText::find_opts`]):
 /// case folded unless `case_sensitive`, any run of whitespace matching one space, and with
 /// `whole_words` only where no letter or digit adjoins the match. At most `limit` ranges, in order

@@ -18542,3 +18542,40 @@ fn planning_untagged_artifacts_on_a_read_only_document_is_refused() {
     assert!(matches!(planned, Err(EditError::NotPermitted(_))), "{planned:?}");
     assert_eq!(planned.err(), s.apply(id, Edit::MarkUntaggedArtifact { pages: Vec::new() }).err(), "the plan is refused as the edit is");
 }
+
+/// Save as PDF/A embeds the fonts a file does not carry (6.2.11.4) instead of leaving them as the
+/// one problem it cannot fix: the codes and the text stay, the font becomes a TrueType font with a
+/// program and widths that read from it, and verifying finds nothing left.
+#[test]
+fn save_as_pdfa_embeds_a_font_the_file_does_not_carry() {
+    let pdf = pdfcraft_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>")
+        .stream("", "BT /F1 14 Tf 20 100 Td (Hola mundo, a\\361o 2026) Tj ET")
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
+        .build();
+    let level = pdfcraft_preflight::Level::A2b;
+    let mut s = Session::new();
+    let id = s.open("h.pdf", None, Arc::new(pdf), None).expect("opens");
+    let before = page_texts(&s, id);
+    let issues = s.get(id).unwrap().pdfa_verify(level).unwrap();
+    assert!(issues.iter().any(|i| i.clause == "6.2.11.4"), "{issues:?}");
+    s.apply(id, Edit::ConvertPdfA { level }).unwrap();
+    let issues = s.get(id).unwrap().pdfa_verify(level).unwrap();
+    assert!(issues.is_empty(), "{issues:?}");
+    assert_eq!(page_texts(&s, id), before, "the text reads as it did");
+    let saved = pdfcraft_cos::Document::open(s.save_bytes(id).unwrap()).unwrap();
+    let font = saved.object_numbers().into_iter().find_map(|n| {
+        let o = saved.get(pdfcraft_cos::ObjRef::new(n, saved.generation(n)));
+        o.as_dict().filter(|d| d.name(b"Type") == Some(b"Font")).cloned()
+    });
+    let font = font.expect("a font");
+    assert_eq!(font.name(b"Subtype"), Some(b"TrueType".as_slice()));
+    let descriptor = saved.resolve(font.get(b"FontDescriptor").unwrap());
+    assert!(descriptor.as_dict().unwrap().get(b"FontFile2").is_some());
+    let widths = saved.resolve(font.get(b"Widths").unwrap());
+    let last = font.get(b"LastChar").and_then(pdfcraft_cos::Object::as_int).unwrap()
+        - font.get(b"FirstChar").and_then(pdfcraft_cos::Object::as_int).unwrap();
+    assert_eq!(widths.as_array().unwrap().len() as i64, last + 1, "one width per code");
+}
