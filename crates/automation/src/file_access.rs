@@ -118,6 +118,12 @@ impl AutomationRoots {
             return Err(format!("automation filesystem access is not granted: {kind} authority is absent: {shown}"));
         }
         let absolute = absolute(shown, target)?;
+        // A root itself is inside its own kind, whatever the other roots are. Both forms of its
+        // path are the one `open` already resolved, so this needs no lookup; without it, asking
+        // about each of thousands of roots walks every other root's path on the disk.
+        if roots.iter().any(|r| r.resolved == absolute || r.shown == absolute) {
+            return Ok(());
+        }
         // Inside any root of its kind is enough. A refusal comes only from a root the path is
         // inside, so it is reported only when no other root takes the path.
         let mut refused = None;
