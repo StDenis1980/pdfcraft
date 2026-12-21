@@ -1,6 +1,6 @@
 # Tinta PDF — Tinta Office roadmap
 
-> **Status:** 2026-11-12 · approved by the owner (Denys) · **Revision history:** 2026-10-27 created; 2026-10-27 synced with upstream (#13), Help › Report a problem and issue forms added; government forms harness (#15); OCR in 12 more languages; 2026-10-28 timestamp servers (#17), Windows root trust; OCR tested on phone photos, column split and confidence filter; 2026-10-30 Catalan textbook photos, sideways pages read upright; Ukrainian photos, text found in tiles; Spanish contract photos, tile repeats and slanted lines fixed; Ukrainian і/ї/є corrected with a word list; photographed sheets read straightened; 2026-11-01 columns side by side read one after the other; lines under a light stamp read; Spanish i/l corrected with a word list; upside-down pages read; small print, light headings and camera edges on flyers checked; 2026-11-02 signing with a timestamp no longer freezes the window; signing item closed; 2026-11-03 Flatpak bundle manifest under the Tinta id; PDFs created from Word, Excel and PowerPoint files through Texto, Calculo and Presenta; 2026-11-03 plan revision 2 (owner-approved): Preview 3 and a closed beta first, stage gates, next steps per stage; 2026-11-03 owner decisions recorded: Preview 3 on 12 November, Certum signing from January, beta sign-up form on tintaoffice.com/beta; 2026-11-12 agent permissions for Vilna OS: risk per command, `--allow-commands`, repeated roots, name snapshots.
+> **Status:** 2026-12-21 · approved by the owner (Denys) · **Revision history:** 2026-10-27 created; 2026-10-27 synced with upstream (#13), Help › Report a problem and issue forms added; government forms harness (#15); OCR in 12 more languages; 2026-10-28 timestamp servers (#17), Windows root trust; OCR tested on phone photos, column split and confidence filter; 2026-10-30 Catalan textbook photos, sideways pages read upright; Ukrainian photos, text found in tiles; Spanish contract photos, tile repeats and slanted lines fixed; Ukrainian і/ї/є corrected with a word list; photographed sheets read straightened; 2026-11-01 columns side by side read one after the other; lines under a light stamp read; Spanish i/l corrected with a word list; upside-down pages read; small print, light headings and camera edges on flyers checked; 2026-11-02 signing with a timestamp no longer freezes the window; signing item closed; 2026-11-03 Flatpak bundle manifest under the Tinta id; PDFs created from Word, Excel and PowerPoint files through Texto, Calculo and Presenta; 2026-11-03 plan revision 2 (owner-approved): Preview 3 and a closed beta first, stage gates, next steps per stage; 2026-11-03 owner decisions recorded: Preview 3 on 12 November, Certum signing from January, beta sign-up form on tintaoffice.com/beta; 2026-11-12 agent permissions for Vilna OS: risk per command, `--allow-commands`, repeated roots, name snapshots.
 
 Tinta PDF is the Tinta Office build of PdfCraft and replaces Acrobat Pro. Upstream keeps the
 feature-parity roadmap ([ROADMAP.md](../ROADMAP.md), [roadmap.md](roadmap.md),
@@ -119,3 +119,15 @@ Upstream full parity estimate: 780–1400 h.
 - **C** (PDF-C1…C5): Word/Excel export, full redaction and preflight, advanced print production, remaining upstream parity.
 
 Details and owners: the "Задачі до 100%" tab of the planning document.
+
+### Status 2026-12-21 (merged 16–21 December, after Preview 5)
+
+Source: merged pull requests. None of this is in a published build yet; the next preview picks it up.
+
+- **PDF-A3 (done):** the test `automation_roots::font_discovery_looks_inside_roots_when_given_the_most_roots`, which ran for over an hour on Windows, takes about a second: a path equal to a root's own resolved path is accepted without walking every root (#87). Windows re-run by the owner pending.
+- **PDF-B8 (measured):** open time and peak memory of synthetic large files are recorded in `docs/gaps.md`; found limits: a flat page tree of 100,000 pages is refused by the vendored `hayro-syntax` work cap, the CLI reads at most 512 MiB (#86). Render, edit and save of big files not measured.
+- **SHR-A6:** macOS quick-check script `packaging/macos/tinta-smoke.sh` joins the Windows and Linux ones (#85); the Office steps may report "not installed" because the PDF tool looks beside itself and on `PATH`, not in `/Applications`.
+- **A pt-PT/pt-BR:** OCR reads both as Portuguese, pt-BR store text (#84).
+- **Flatpak:** a script builds the Flatpak bundles of a published preview (#82).
+- **Upstream sync** of 2026-12-21 merged (#88). GitHub Actions are enabled again (CI and Packaging lint only).
+- Still open at level A: signed builds, real-file corpus re-run after the sync, page/text-edit correctness gaps.
