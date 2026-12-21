@@ -12,7 +12,7 @@
 //! first is kept (the longer on a tie). A soft hyphen needs no second reading: it draws nothing,
 //! and a line that ends in one always runs on.
 use super::device::ligature_letters;
-use super::{PageText, fold_case};
+use super::{PageText, fold_accents, fold_case};
 use std::ops::Range;
 
 /// How a line ending in a hyphen between two letters is read.
@@ -41,7 +41,7 @@ pub(super) fn find(page: &PageText, query: &str, sensitive: bool, whole_words: b
     if limit == 0 {
         return Vec::new();
     }
-    let fold = |s: &str| if sensitive { ligature_letters(s.to_owned()) } else { fold_case(&ligature_letters(s.to_owned())) };
+    let fold = |s: &str| if sensitive { ligature_letters(s.to_owned()) } else { fold_accents(&fold_case(&ligature_letters(s.to_owned()))) };
     let query: String = fold(query).chars().filter(|&c| !is_invisible(c)).collect();
     let needle: Vec<char> = query.split_whitespace().collect::<Vec<_>>().join(" ").chars().collect();
     if needle.is_empty() {
@@ -90,7 +90,7 @@ pub(super) fn find_in_text(text: &str, query: &str, sensitive: bool, whole_words
     if limit == 0 {
         return Vec::new();
     }
-    let fold = |s: &str| if sensitive { ligature_letters(s.to_owned()) } else { fold_case(&ligature_letters(s.to_owned())) };
+    let fold = |s: &str| if sensitive { ligature_letters(s.to_owned()) } else { fold_accents(&fold_case(&ligature_letters(s.to_owned()))) };
     let query: String = fold(query).chars().filter(|&c| !is_invisible(c)).collect();
     let needle: Vec<char> = query.split_whitespace().collect::<Vec<_>>().join(" ").chars().collect();
     if needle.is_empty() {

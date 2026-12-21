@@ -30,6 +30,9 @@ url = "2.5"
 # Tells combining marks (bidi class NSM: general categories Mn and Me) in extracted text; the
 # version pdfcraft-fonts already uses.
 unicode-bidi = "0.3"
+# Splits an accented Latin letter into its letter and mark, so a search typed without accents finds it
+# (the version pdfcraft-redact already uses).
+unicode-normalization = "0.1"
 
 # lopdf (bootstrap) draws random bytes for encryption; on the web they come from the browser.
 [target.'cfg(target_arch = "wasm32")'.dependencies]

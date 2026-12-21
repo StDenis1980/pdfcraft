@@ -119,3 +119,7 @@ Upstream full parity estimate: 780–1400 h.
 - **C** (PDF-C1…C5): Word/Excel export, full redaction and preflight, advanced print production, remaining upstream parity.
 
 Details and owners: the "Задачі до 100%" tab of the planning document.
+
+## Search without accents (2026-12-21)
+
+Find, Search & Redact by text and find and replace now ignore accents on Latin letters when "match case" is off: typing "Alcala" finds "Alcalá" and "garcia" finds "GARCÍA" (redacting a name typed without its accent no longer leaves the accented spelling). Letters that are their own letter stay apart: `ñ` and `ç`, and Ukrainian `й`, `ї`, `є`, `ґ` (и does not find й). "Match case" keeps the search exact. Code: `fold_accents` in `crates/render/src/text.rs`, used by `crates/render/src/text/search.rs`; tests in `crates/render/tests/it/search.rs`.
