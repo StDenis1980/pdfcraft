@@ -2,6 +2,7 @@
 //! [`Recognizer`] (`OcrsRecognizer`). Reading is offline and local; the models do not report a
 //! confidence, so its words have `confidence: None`.
 
+use crate::Word;
 use std::path::{Path, PathBuf};
 
 use rten_imageproc::{RectF, RotatedRect};
@@ -130,6 +131,68 @@ pub(crate) fn clip(rect: [f32; 4], to: Option<RectF>) -> [f32; 4] {
     let [l, t, r, b] = rect;
     let clipped = [l.max(to.left()), t.max(to.top()), r.min(to.right()), b.min(to.bottom())];
     if clipped[0] < clipped[2] && clipped[1] < clipped[3] { clipped } else { rect }
+}
+
+/// Both boxes must substantially overlap along each axis for a fragment to be the same ink.
+fn overlaps_fragment(a: &[f32; 4], b: &[f32; 4]) -> bool {
+    (0..2).all(|axis| {
+        let size = (a[axis + 2] - a[axis]).min(b[axis + 2] - b[axis]);
+        let overlap = a[axis + 2].min(b[axis + 2]) - a[axis].max(b[axis]);
+        size > 0.0 && overlap >= size * 0.6
+    })
+}
+
+/// The detector can find the same ink in two different lines. A matching fragment needs both
+/// substantial geometric overlap and a prefix/suffix of the fuller reading. Different text,
+/// repeats on a single line and neighboring lines have no such evidence of duplication.
+fn duplicate_of(word: &Word, len: usize, fuller: &Word, fuller_len: usize) -> bool {
+    if !word.rect.iter().chain(&fuller.rect).all(|v| v.is_finite()) {
+        return false;
+    }
+    if len == fuller_len {
+        crate::merge::iou(&word.rect, &fuller.rect) >= 0.5 && word.text == fuller.text
+    } else {
+        len >= 3
+            && len >= fuller_len.div_ceil(2)
+            && overlaps_fragment(&word.rect, &fuller.rect)
+            && (fuller.text.starts_with(&word.text) || fuller.text.ends_with(&word.text))
+    }
+}
+
+/// Prefer the complete reading, then the line with more context. Only already retained words
+/// can displace another one. Keep the surviving lines and their words in the detector's order.
+pub(crate) fn remove_duplicate_detections(mut lines: Vec<Line>) -> Vec<Line> {
+    let count = lines.iter().fold(0usize, |n, line| n.saturating_add(line.words.len()));
+    // Match the existing comparison budget for merging OCR readings. Keep the original reading
+    // if automatic deduplication would require too much work.
+    if count.saturating_mul(count) > crate::merge::ROVER_MAX_COMPARISONS {
+        return lines;
+    }
+    let mut candidates: Vec<_> = lines
+        .iter()
+        .enumerate()
+        .flat_map(|(li, line)| line.words.iter().enumerate().map(move |(wi, word)| (li, wi, word.text.chars().count())))
+        .collect();
+    candidates.sort_by_key(|&(li, wi, len)| (std::cmp::Reverse(len), std::cmp::Reverse(lines[li].words.len()), li, wi));
+    let mut accepted: Vec<(usize, usize, usize)> = Vec::new();
+    let mut keep: Vec<Vec<bool>> = lines.iter().map(|line| vec![true; line.words.len()]).collect();
+    for (li, wi, len) in candidates {
+        let word = &lines[li].words[wi];
+        if accepted
+            .iter()
+            .any(|&(other_li, other_wi, other_len)| other_li != li && duplicate_of(word, len, &lines[other_li].words[other_wi], other_len))
+        {
+            keep[li][wi] = false;
+        } else {
+            accepted.push((li, wi, len));
+        }
+    }
+    for (line, keep) in lines.iter_mut().zip(keep) {
+        let mut keep = keep.into_iter();
+        line.words.retain(|_| keep.next().unwrap_or(true));
+    }
+    lines.retain(|line| !line.words.is_empty());
+    lines
 }
 
 /// A loaded recogniser. Loading takes a moment; keep one and reuse it.
@@ -293,6 +356,32 @@ mod tests {
         // A word wholly in the padding keeps its own box rather than none.
         assert_eq!(clip([262.0, 94.0, 270.0, 146.0], line), [262.0, 94.0, 270.0, 146.0]);
         assert_eq!(clip([1.0, 2.0, 3.0, 4.0], None), [1.0, 2.0, 3.0, 4.0]);
+    }
+
+    #[test]
+    fn overlapping_duplicate_lines_keep_a_complete_reading_in_its_original_line() {
+        let word = |text, x0, y0, x1, y1| Word::new(text, [x0, y0, x1, y1], "ocrs");
+        let lines = vec![
+            // A detector may report a fragment first, in its own line.
+            Line { words: vec![word("rderband.", 209.4, 25.0, 275.3, 35.0)] },
+            Line {
+                words: vec![
+                    word("mit", 164.3, 25.0, 181.9, 35.0),
+                    word("Förderband.", 189.4, 25.0, 245.8, 35.0),
+                    word("Mit", 284.9, 25.0, 300.0, 35.0),
+                ],
+            },
+            // Keep distinct ink nearby, even when it has the same spelling or overlaps in x.
+            Line { words: vec![word("Förderband.", 189.4, 40.0, 245.8, 50.0)] },
+            Line { words: vec![word("Mit", 302.0, 25.0, 318.0, 35.0)] },
+            // A second reading of the exact same word, with a slightly different box.
+            Line { words: vec![word("Mit", 285.5, 25.5, 300.5, 35.0)] },
+            // A different reading is insufficient evidence to delete either word.
+            Line { words: vec![word("anderes", 189.4, 25.0, 245.8, 35.0)] },
+        ];
+        let kept = remove_duplicate_detections(lines);
+        let readings: Vec<Vec<&str>> = kept.iter().map(|line| line.words.iter().map(|w| w.text.as_str()).collect()).collect();
+        assert_eq!(readings, vec![vec!["mit", "Förderband.", "Mit"], vec!["Förderband."], vec!["Mit"], vec!["anderes"]]);
     }
 
     /// Raw dimensions are untrusted (they come from callers, ultimately from documents): zero

@@ -191,6 +191,8 @@ page_render	reads_document
 page_replace	changes_document,reads_disk,reads_document
 page_reverse	changes_document,reads_document
 page_rotate	changes_document,reads_document
+page_scale	changes_document,reads_document
+page_scale_shared_measures	reads_document
 page_set_box	changes_document,reads_document
 page_template_set_hidden	changes_document,reads_document
 page_template_spawn	changes_document,reads_document

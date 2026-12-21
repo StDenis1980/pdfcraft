@@ -22,6 +22,8 @@ command: pdfcraft
 finish-args:
   # Not granted: --talk-name=org.freedesktop.Flatpak. Flathub updates this copy, so the
   # updater has nothing to replace and doesn't need the host's flatpak.
+  # Read fonts kept in Craft apps only from the shared store.
+  - --filesystem=xdg-data/craft-fonts:ro
   # Display: Wayland first; X11 only when no Wayland compositor is running.
   - --socket=wayland
   - --socket=fallback-x11
