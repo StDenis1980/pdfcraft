@@ -131,3 +131,7 @@ Source: merged pull requests. None of this is in a published build yet; the next
 - **Flatpak:** a script builds the Flatpak bundles of a published preview (#82).
 - **Upstream sync** of 2026-12-21 merged (#88). GitHub Actions are enabled again (CI and Packaging lint only).
 - Still open at level A: signed builds, real-file corpus re-run after the sync, page/text-edit correctness gaps.
+
+## Search without accents (2026-12-21)
+
+Find, Search & Redact by text and find and replace now ignore accents on Latin letters when "match case" is off: typing "Alcala" finds "Alcalá" and "garcia" finds "GARCÍA" (redacting a name typed without its accent no longer leaves the accented spelling). Letters that are their own letter stay apart: `ñ` and `ç`, and Ukrainian `й`, `ї`, `є`, `ґ` (и does not find й). "Match case" keeps the search exact. Code: `fold_accents` in `crates/render/src/text.rs`, used by `crates/render/src/text/search.rs`; tests in `crates/render/tests/it/search.rs`.
