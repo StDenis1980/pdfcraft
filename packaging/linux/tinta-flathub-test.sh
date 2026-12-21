@@ -62,7 +62,7 @@ for pair in pdfcraft:tintapdf:pdf wordcraft:tintatexto:texto; do
   IFS=: read -r repo id_tail slug <<<"$pair"
   app_id="io.github.stdenis1980.$id_tail"
   repo_dir="$SRC/$repo"
-  manifest="packaging/linux/flatpak/$app_id.yml"
+  manifest="packaging/linux/flatpak/$app_id.yaml"
   build="$WORK/build-$slug"
   say ""
   say "==== $repo ($app_id), $(date +%T)"

@@ -50,6 +50,27 @@ try {
   if ('INSTALLFOLDER' -notin $secureProperties) {
     throw 'The selected installation folder must survive elevation (secure INSTALLFOLDER).'
   }
+  if ($policy.mode -eq 'perMachine') {
+    # Tinta builds ship one per-machine MSI (the .wxs sets Scope="perMachine", so ALLUSERS=1): install
+    # needs administrator rights and there is no per-user or dual-scope variant to resolve.
+    if ($properties['ALLUSERS'] -ne '1' -or $properties.ContainsKey('MSIINSTALLPERUSER')) {
+      throw 'Policy regression: the Tinta installer must stay per-machine (ALLUSERS=1, no MSIINSTALLPERUSER).'
+    }
+    if ($properties['UpgradeCode'].Trim('{}') -ne $policy.upgradeCode) { throw 'The existing upgrade identity must not change.' }
+    $dirs = @{}
+    foreach ($row in (Read-Rows $database 'SELECT `Directory`, `Directory_Parent`, `DefaultDir` FROM `Directory`' 3)) { $dirs[$row[0]] = @($row[1], $row[2]) }
+    $under = 'INSTALLFOLDER'
+    $programFiles = @('ProgramFilesFolder', 'ProgramFiles64Folder')
+    while ($dirs.ContainsKey($under) -and $under -notin $programFiles -and $dirs[$under][0] -and $dirs[$under][0] -ne 'TARGETDIR') { $under = $dirs[$under][0] }
+    if ($under -eq 'ProgramFiles6432Folder' -and $dirs.ContainsKey($under)) { $under = $dirs[$under][0] }
+    if ($under -notin $programFiles) {
+      throw "The app folder must sit under Program Files through Windows Installer folder redirection (found '$under')."
+    }
+    $rows = @(Read-Rows $database 'SELECT `Root` FROM `Registry`' 1)
+    if (@($rows | Where-Object { $_[0] -eq '1' }).Count) { throw 'A per-machine package must not write to HKCU at install time.' }
+    Write-Output 'PASS per-machine scope, secure INSTALLFOLDER, upgrade identity and Program Files location. No installation performed.'
+    return
+  }
   if ($policy.mode -eq 'perUser') {
     if ($properties.ContainsKey('ALLUSERS')) { throw 'Launcher must remain per-user; machine self-update is not part of this change.' }
     if ($properties['UpgradeCode'].Trim('{}') -ne $policy.upgradeCode) { throw 'Launcher upgrade identity changed.' }
