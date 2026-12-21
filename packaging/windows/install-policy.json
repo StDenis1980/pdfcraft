@@ -1,7 +1,7 @@
 {
   "id": "pdfcraft",
   "name": "PdfCraft",
-  "upgradeCode": "EA00C367-7270-4C50-9D8B-A7A5C88AD27F",
+  "upgradeCode": "F75DB16F-AC4D-4401-BC78-57232279E982",
   "sources": [
     "pdfcraft.wxs",
     "installer-ui.wxs"
