@@ -387,26 +387,28 @@ impl Ocr {
         let before: Vec<_> = lines.iter_mut().map(|l| crate::ocrs::pad_line(l)).collect();
         let read = self.engine.recognize_text(&input, &lines).map_err(|e| err(&e))?;
         use ocrs::TextItem;
-        Ok(read
-            .into_iter()
-            .zip(before)
-            .filter_map(|(line, before)| line.map(|l| (l, before)))
-            .map(|(line, before)| Line {
-                words: line
-                    .words()
-                    .map(|w| {
-                        let r = w.bounding_rect();
-                        Word::new(
-                            w.to_string(),
-                            crate::ocrs::clip([r.left() as f32, r.top() as f32, r.right() as f32, r.bottom() as f32], before),
-                            "ocrs",
-                        )
-                    })
-                    .filter(|w| !w.text.trim().is_empty())
-                    .collect(),
-            })
-            .filter(|l| !l.words.is_empty())
-            .collect())
+        // Upstream (2026-12): the same ink found in two lines is read once.
+        Ok(crate::ocrs::remove_duplicate_detections(
+            read.into_iter()
+                .zip(before)
+                .filter_map(|(line, before)| line.map(|l| (l, before)))
+                .map(|(line, before)| Line {
+                    words: line
+                        .words()
+                        .map(|w| {
+                            let r = w.bounding_rect();
+                            Word::new(
+                                w.to_string(),
+                                crate::ocrs::clip([r.left() as f32, r.top() as f32, r.right() as f32, r.bottom() as f32], before),
+                                "ocrs",
+                            )
+                        })
+                        .filter(|w| !w.text.trim().is_empty())
+                        .collect(),
+                })
+                .filter(|l| !l.words.is_empty())
+                .collect(),
+        ))
     }
 }
 
