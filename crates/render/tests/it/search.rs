@@ -220,6 +220,30 @@ fn lined(text: &[&str], lines: &[u32]) -> PageText {
 }
 
 #[test]
+fn a_search_typed_without_accents_finds_accented_latin_letters() {
+    let spanish = page(&["C", "a", "l", "l", "e", " ", "A", "l", "c", "a", "l", "á", " ", "G", "A", "R", "C", "Í", "A"]);
+    assert_eq!(spanish.find("alcala"), vec![6..12], "a plain a finds á");
+    assert_eq!(spanish.find("Alcalá"), vec![6..12], "the accent typed finds it too");
+    assert_eq!(spanish.find("garcia"), vec![13..19], "case and accent are both ignored");
+    assert_eq!(spanish.find("garcía"), vec![13..19]);
+    assert!(spanish.find_opts("alcala", true, false).is_empty(), "match case keeps the accent exact");
+    assert_eq!(spanish.find_opts("Alcalá", true, false), vec![6..12]);
+}
+
+#[test]
+fn letters_that_are_their_own_letter_keep_their_marks() {
+    let year = page(&["a", "ñ", "o", " ", "a", "n", "o", " ", "ç", " ", "c"]);
+    assert_eq!(year.find("ano"), vec![4..7], "n does not find ñ: año is not ano");
+    assert_eq!(year.find("año"), vec![0..3]);
+    assert_eq!(year.find("c"), vec![10..11], "c does not find ç");
+    // Ukrainian й and ї are letters, not a letter with a mark: и and і do not find them.
+    let ukrainian = page(&["й", "ї", "и", "і"]);
+    assert_eq!(ukrainian.find("и"), vec![2..3]);
+    assert_eq!(ukrainian.find("і"), vec![3..4]);
+    assert_eq!(ukrainian.find("ЙЇ"), vec![0..2], "case is still ignored");
+}
+
+#[test]
 fn a_ligature_matches_its_letters() {
     let text = page(&["o", "\u{FB03}", "c", "e", " ", "o", "f", "\u{FB01}", "c", "e"]);
     assert_eq!(text.find("office"), vec![0..4, 5..10]);
