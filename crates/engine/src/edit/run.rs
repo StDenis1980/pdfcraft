@@ -1104,6 +1104,8 @@ pub(crate) fn run_edit(doc: &mut pdfcraft_cos::Document, edit: &Edit, cx: &mut E
             };
         }
         Edit::ConvertPdfA { level } => {
+            // Fonts the file does not carry are embedded first (6.2.11.4); the verifier then sees them as embedded.
+            pdfcraft_fonts::substitute_embed::embed_missing(doc);
             pdfcraft_preflight::convert(doc, *level).map_err(|e| EditError::Invalid(e.to_string()))?;
         }
         Edit::RemoveStandardId { standard } => pdfcraft_organize::remove_standard_id(doc, *standard)?,
