@@ -974,9 +974,9 @@ impl PdfCraftApp {
             crate::fonts::ui_fonts(lang).install(&ctx);
             self.ui_font_language = Some(lang.code());
         }
-        crate::tinta_reports::first_start(self, &ctx);
-        self.tinta_feedback.show(&ctx, i18n::current().code());
-        crate::tinta_whats_new::show(&ctx, i18n::current().code());
+        crate::tinta_reports::first_start(self, ui);
+        self.tinta_feedback.show(ui, i18n::current().code());
+        crate::tinta_whats_new::show(ui, i18n::current().code());
         // Another tool lets go of a click whose picture is still being found.
         if self.quick_tool != QuickTool::Select {
             for view in &mut self.views {
