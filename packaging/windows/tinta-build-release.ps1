@@ -28,12 +28,25 @@ param(
   [string[]] $Apps = @('pdfcraft', 'wordcraft', 'gridcraft', 'deckcraft', 'ibercorreo'),
   # craft-fonts checkout (Japanese UI fallback + OFL notices); pdfcraft expects it for every release.
   [string] $FontsDir = 'C:\dev\craft-fonts',
-  [switch] $SkipPull
+  [switch] $SkipPull,
+  # Build without craft-fonts anyway (a throw-away test build). A release must not: Presenta shows
+  # Montserrat and Bebas Neue (hymn and corporate decks) in a narrower stand-in without them.
+  [switch] $AllowNoFonts
 )
 $ErrorActionPreference = 'Stop'
 if (-not $env:DOTNET_ROOT -and (Test-Path 'C:\dev\tools\dotnet')) { $env:DOTNET_ROOT = 'C:\dev\tools\dotnet' }
 if (Test-Path 'C:\dev\tools\wix') { $env:PATH = "C:\dev\tools\wix;$env:PATH" }
-if ($FontsDir -and (Test-Path $FontsDir)) { $env:CRAFT_FONTS_DIR = $FontsDir } else { Write-Warning "no craft-fonts at '$FontsDir': builds without CRAFT_FONTS_DIR" }
+if ($FontsDir -and (Test-Path $FontsDir)) {
+  $env:CRAFT_FONTS_DIR = $FontsDir
+  # The checkout must list the presentation families Presenta relies on (an old pin lacks them).
+  $latin = Join-Path $FontsDir 'fonts\latin-manifest.txt'
+  $missing = @('Montserrat', 'Bebas Neue') | Where-Object { -not (Test-Path $latin) -or -not (Select-String -Path $latin -SimpleMatch $_ -Quiet) }
+  if ($missing -and -not $AllowNoFonts) { throw "craft-fonts at '$FontsDir' does not list: $($missing -join ', '). Update it (git -C $FontsDir fetch; checkout 16bbfc3 or newer), or pass -AllowNoFonts for a throw-away build." }
+} elseif ($AllowNoFonts) {
+  Write-Warning "no craft-fonts at '$FontsDir': builds without CRAFT_FONTS_DIR (-AllowNoFonts)"
+} else {
+  throw "no craft-fonts at '$FontsDir': a release built without it lacks Montserrat and Bebas Neue. Clone it there, or pass -AllowNoFonts for a throw-away build."
+}
 # Tinta Correo's OAuth client IDs come from the user environment (setx); warn when missing.
 foreach ($v in 'IBERCORREO_GOOGLE_CLIENT_ID', 'IBERCORREO_GOOGLE_CLIENT_SECRET', 'IBERCORREO_MICROSOFT_CLIENT_ID') {
   if (-not [Environment]::GetEnvironmentVariable($v) -and ($Apps -contains 'ibercorreo')) { Write-Warning "$v is not set: Correo will lack that sign-in" }
