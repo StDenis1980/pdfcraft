@@ -380,6 +380,9 @@ fn a_blank_page_is_on_the_system_regions_paper() {
 /// fails in Texto, and the error names it all the same.
 #[test]
 fn a_word_file_is_converted_by_tinta_texto_not_read_as_a_pdf() {
+    if crate::support::skip_without_catalogs("a_word_file_is_converted_by_tinta_texto_not_read_as_a_pdf") {
+        return;
+    }
     let mut app = crate::control::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     let error = app.open_bytes(&egui::Context::default(), "Carta.docx", None, b"PK\x03\x04 not really a document".to_vec()).unwrap_err();

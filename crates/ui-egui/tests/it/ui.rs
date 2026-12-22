@@ -1183,6 +1183,9 @@ fn read_mode_rail_buttons_open_their_panels() {
 /// cover the E-Sign tab ("Електронний підпис").
 #[test]
 fn the_search_box_never_covers_the_mode_tabs() {
+    if crate::support::skip_without_catalogs("the_search_box_never_covers_the_mode_tabs") {
+        return;
+    }
     for width in [1440.0, 1366.0, 1300.0] {
         let mut h = Harness::builder().with_size(egui::vec2(width, 900.0)).build_eframe(|cc| {
             crate::support::install_runtime(&cc.egui_ctx);
