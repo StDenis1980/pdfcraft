@@ -174,13 +174,13 @@ fn compare_filters_hide_text_or_visual_changes() {
 #[test]
 fn pdfa_dialog_verifies_and_converts() {
     // Save as PDF/A embeds a font the file lacks when it can, so the finding left over is one it
-    // cannot fix: a Helvetica with no /Encoding, whose codes mean what the font's own encoding says.
+    // cannot fix: ZapfDingbats, which has letters of its own that no stand-in face draws.
     let doc = pdfcraft_testkit::Pdf::new()
         .obj("<< /Type /Catalog /Pages 2 0 R >>")
         .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
         .obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>")
         .stream("", "BT /F1 14 Tf 20 100 Td (Keep forever) Tj ET")
-        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>")
         .build();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
@@ -211,6 +211,37 @@ fn pdfa_dialog_verifies_and_converts() {
     h.run_steps(3);
     h.get_by_label("Declared conformance: none");
     assert_eq!(h.state().session.get(id).unwrap().can_undo(), Some("Remove PDF/A identification"));
+}
+
+/// With "Generic coated CMYK" chosen in the dialog, Save as PDF/A gives a document that paints in
+/// CMYK an output intent; without the choice it has none (the person picks the press).
+#[test]
+fn pdfa_dialog_adds_the_cmyk_output_intent_only_when_chosen() {
+    let doc = pdfcraft_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R >>")
+        .stream("", "0 0 0 1 k 10 10 50 50 re f")
+        .build();
+    let converted = |choose: bool| {
+        let doc = doc.clone();
+        let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+            crate::support::install_runtime(&cc.egui_ctx);
+            let mut app = crate::control::new_app();
+            app.set_option(&egui::Context::default(), "language", "en").unwrap();
+            app.open_bytes(&egui::Context::default(), "cmyk.pdf", None, doc.clone()).unwrap();
+            app.pdfa.generic_cmyk = choose;
+            app
+        });
+        h.run_steps(4);
+        assert!(h.execute("standards.pdfa"));
+        h.run_steps(2);
+        h.get_by_label("Save as PDF/A").click();
+        h.run_steps(3);
+        h.query_all_by_label_contains("Output intent:").next().is_some()
+    };
+    assert!(converted(true), "the chosen CMYK output intent is declared");
+    assert!(!converted(false), "without the choice a CMYK document gets none");
 }
 
 /// A one-page PDF whose XMP declares the given `pdfaid`/`pdfuaid` attributes.

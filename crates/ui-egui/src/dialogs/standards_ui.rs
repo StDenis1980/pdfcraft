@@ -15,15 +15,17 @@ use pdfcraft_engine::pdfa::{Issue, Level};
 
 use crate::PdfCraftApp;
 
-/// The dialog's remembered choice: the level.
+/// The dialog's remembered choices: the level, and whether a document with CMYK colour gets the
+/// generic CMYK output intent (it gets none otherwise: the person picks the press).
 #[derive(Clone, Debug, PartialEq)]
 pub struct PdfaState {
     pub level: Level,
+    pub generic_cmyk: bool,
 }
 
 impl Default for PdfaState {
     fn default() -> Self {
-        PdfaState { level: Level::A2b }
+        PdfaState { level: Level::A2b, generic_cmyk: false }
     }
 }
 
@@ -31,11 +33,12 @@ impl Default for PdfaState {
 #[derive(Clone, Debug, PartialEq)]
 struct LevelForm {
     level: Level,
+    generic_cmyk: bool,
 }
 
 impl Default for LevelForm {
     fn default() -> Self {
-        LevelForm { level: PdfaState::default().level }
+        LevelForm { level: PdfaState::default().level, generic_cmyk: PdfaState::default().generic_cmyk }
     }
 }
 
@@ -90,7 +93,12 @@ impl PdfCraftApp {
 
     /// Opens the PDF/A dialog on the remembered level, with nothing verified yet.
     pub(crate) fn open_pdfa(&mut self) {
-        let dialog = PdfaDialog { id: dialog_id("pdfa"), form: LevelForm { level: self.pdfa.level }, shown: self.pdfa_declared(), action: None };
+        let dialog = PdfaDialog {
+            id: dialog_id("pdfa"),
+            form: LevelForm { level: self.pdfa.level, generic_cmyk: self.pdfa.generic_cmyk },
+            shown: self.pdfa_declared(),
+            action: None,
+        };
         // PLAN: assumed `fn open<D: StackDialog>(app: &mut PdfCraftApp, dialog: D)` (pdf-hub-w2)
         crate::dialogs::host::open(self, dialog);
     }
@@ -106,7 +114,8 @@ impl PdfCraftApp {
     /// Converts, then what is left to fix; `None` when the conversion did not apply.
     fn pdfa_convert(&mut self, ctx: &egui::Context) -> Option<Result<Vec<Issue>, String>> {
         let level = self.pdfa.level;
-        if !self.apply_edit(ctx, pdfcraft_engine::Edit::ConvertPdfA { level }) {
+        let cmyk = self.pdfa.generic_cmyk.then(pdfcraft_engine::pdfa::CmykIntent::generic_coated);
+        if !self.apply_edit(ctx, pdfcraft_engine::Edit::ConvertPdfA { level, cmyk }) {
             return None;
         }
         let issues = match self.pdfa_verify().unwrap_or(Ok(Vec::new())) {
@@ -131,8 +140,12 @@ impl PdfCraftApp {
     /// Runs what the open PDF/A dialog asked for and refreshes what it shows of the document.
     pub(crate) fn pdfa_pass(&mut self, ctx: &egui::Context) {
         // PLAN: assumed `self.dialogs: DialogHost` with `fn get_mut<D: StackDialog>(&mut self) -> Option<&mut D>` (pdf-hub-w1 field, pdf-hub-w2 host)
-        let Some((level, action)) = self.dialogs.get_mut::<PdfaDialog>().map(|d| (d.form.level, d.action.take())) else { return };
+        let Some((level, generic_cmyk, action)) = self.dialogs.get_mut::<PdfaDialog>().map(|d| (d.form.level, d.form.generic_cmyk, d.action.take()))
+        else {
+            return;
+        };
         self.pdfa.level = level;
+        self.pdfa.generic_cmyk = generic_cmyk;
         // `Some(x)` replaces the shown issues with `x`.
         let issues = match action {
             Some(Action::Verify) => Some(self.pdfa_verify()),
@@ -182,6 +195,14 @@ impl StackDialog for PdfaDialog {
                         f.level = l;
                     }
                 });
+                let intents = [(false, tl!("None").to_string()), (true, tl!("Generic coated CMYK (a stand-in, not a measured press)").to_string())]
+                    .map(|(on, label)| Entry::new(on, label));
+                let caption = tl!("CMYK output intent (for CMYK colour):").to_string();
+                Field::new(caption.clone()).show(ui, |ui, _| {
+                    if let Some(on) = Select::new(caption.clone(), Bind::given(f.generic_cmyk), &intents).show(ui).value().copied() {
+                        f.generic_cmyk = on;
+                    }
+                });
                 match &shown.issues {
                     None => {
                         Text::new(tl!("Verify to see what the document needs.").to_string()).shade(Shade::Muted).show(ui);
@@ -194,6 +215,14 @@ impl StackDialog for PdfaDialog {
                             tl!("PdfCraft's checks found no problems for {level}. This is not a validator result."),
                             &[("level", f.level.label())],
                         ))
+                        .show(ui);
+                        Text::new(
+                            tl!(
+                                "These checks cover only part of PDF/A. Use a PDF/A validator before sending the file where conformance is required."
+                            )
+                            .to_string(),
+                        )
+                        .shade(Shade::Muted)
                         .show(ui);
                     }
                     Some(Ok(v)) => {

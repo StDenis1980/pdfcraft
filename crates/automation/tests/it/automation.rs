@@ -11462,7 +11462,7 @@ fn pdfa_through_tools() {
     let mut a = auto(&dir);
     let doc = ok(&mut a, "doc_create", json!({ "from": "text", "text": "Archive me" }))["doc"].as_u64().unwrap();
     let r = ok(&mut a, "pdfa_verify", json!({ "doc": doc }));
-    assert_eq!(r["compliant"], false);
+    assert_eq!(r["no_findings"], false);
     assert!(r["issues"].as_array().unwrap().iter().any(|i| i["clause"] == "6.6.2.1"), "{r}");
     let r = ok(&mut a, "pdfa_convert", json!({ "doc": doc, "level": "3b" }));
     assert_eq!(r["declared"]["pdfa"], "PDF/A-3b", "{r}");
@@ -11472,6 +11472,26 @@ fn pdfa_through_tools() {
     let r = ok(&mut a, "pdfa_verify", json!({ "doc": doc }));
     assert!(r["declared"]["pdfa"].is_null() && !r["declared"]["output_intents"].as_array().unwrap().is_empty(), "{r}");
     assert!(matches!(a.call("standards_remove_id", &json!({ "doc": doc, "standard": "pdfa" })), Err(ToolError::Failed(_))), "nothing left");
+}
+
+/// A document that paints in DeviceCMYK gets no output intent from Save as PDF/A by itself; with
+/// `cmyk_profile` it gets a CMYK one, and a profile that is not CMYK is refused.
+#[test]
+fn pdfa_convert_adds_the_cmyk_output_intent_asked_for() {
+    let dir = workdir("pdfa-cmyk");
+    let old = "BT /F1 24 Tf 20 150 Td (Page 1) Tj ET";
+    let new = format!("{:<w$}", "0 0 0 1 k 10 10 50 50 re f", w = old.len());
+    let text = String::from_utf8(fixture(1)).unwrap().replace(old, &new);
+    std::fs::write(dir.join("cmyk.pdf"), text).unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "cmyk.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "pdfa_convert", json!({ "doc": doc, "level": "2b" }));
+    let left = |r: &serde_json::Value| r["issues"].as_array().unwrap().iter().any(|i| i["clause"] == "6.2.4.3");
+    assert!(left(&r), "without a profile the CMYK problem stays: {r}");
+    assert!(a.call("pdfa_convert", &json!({ "doc": doc, "cmyk_profile": "missing.icc" })).is_err());
+    let r = ok(&mut a, "pdfa_convert", json!({ "doc": doc, "level": "2b", "cmyk_profile": "generic" }));
+    assert!(!left(&r), "the CMYK problem is gone: {r}");
+    assert_eq!(r["declared"]["output_intents"].as_array().unwrap().len(), 1, "{r}");
 }
 
 #[test]

@@ -175,6 +175,20 @@ fn convert_does_not_give_cmyk_documents_an_srgb_output_intent() {
     assert!(r.remaining.iter().all(|i| !i.fixable));
 }
 
+/// Given a CMYK profile, convert adds it as the output intent, and the problems about CMYK and
+/// the missing output intent are gone; a file that is not a CMYK output profile is refused.
+#[test]
+fn convert_with_a_cmyk_profile_gives_a_cmyk_document_an_output_intent() {
+    let mut doc = cmyk_page("", "q 200 0 0 200 0 0 cm /Im0 Do Q", &[]);
+    let intent = CmykIntent::generic_coated();
+    let r = convert_with(&mut doc, Level::A2b, Some(&intent)).unwrap();
+    assert!(r.fixed.iter().any(|f| f.starts_with("Added a CMYK output intent")), "{:?}", r.fixed);
+    let left = messages(&r.remaining);
+    assert!(!left.iter().any(|m| m.contains("output intent") || m.contains("DeviceCMYK")), "{left:#?}");
+    assert_eq!(declared(&doc).output_intents.len(), 1);
+    assert!(CmykIntent::from_profile(icc::srgb()).is_err());
+}
+
 /// Issue #667: verify checks the output intent's colour space against the device colour the
 /// pages use, not only that an output intent exists.
 #[test]
@@ -2572,4 +2586,32 @@ fn a_long_run_of_unclosed_brackets_does_not_stall_verification() {
     assert!(took < std::time::Duration::from_secs(20), "{took:?}");
     let said: Vec<&str> = issues.iter().filter(|i| i.clause == "6.2.3").map(|i| i.message.as_str()).collect();
     assert_eq!(said, ["Device colour is used, but there is no PDF/A output intent"]);
+}
+
+/// 6.3.3: an appearance dictionary holds only N, and 6.9: every optional content configuration is
+/// named. Both are reported as fixable and fixed by converting, whether the dictionaries are
+/// written inside the object that holds them or on their own.
+#[test]
+fn appearance_extras_and_unnamed_optional_content_configurations_are_found_and_fixed() {
+    let mut doc = build(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [6 0 R] /D << /Order [6 0 R] >> /Configs [<< /Name () >>] >> >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+            "<< /Type /Page /Parent 2 0 R /Annots [4 0 R 5 0 R] >>",
+            "<< /Type /Annot /Subtype /Square /Rect [10 10 50 50] /F 4 /AP << /N 7 0 R /D 7 0 R >> >>",
+            "<< /Type /Annot /Subtype /Square /Rect [60 10 90 50] /F 4 /AP 8 0 R >>",
+            "<< /Type /OCG /Name (Layer) >>",
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 40 40] /Length 0 >>\nstream\n\nendstream",
+            "<< /N 7 0 R /R 7 0 R >>",
+        ],
+        "",
+    );
+    let found = verify(&doc, Level::A2b);
+    let named = |m: &str| found.iter().filter(|i| i.message.contains(m)).count();
+    assert_eq!(named("appearance dictionary has entries other than N"), 1, "one message per kind of problem: {found:#?}");
+    assert!(found.iter().filter(|i| i.clause == "6.3.3" || i.clause == "6.9").all(|i| i.fixable), "{found:#?}");
+    assert_eq!(named("optional content configuration has no name"), 1, "{found:#?}");
+    convert(&mut doc, Level::A2b).unwrap();
+    let left = verify(&doc, Level::A2b);
+    assert!(!left.iter().any(|i| i.clause == "6.3.3" || i.clause == "6.9"), "{left:#?}");
 }

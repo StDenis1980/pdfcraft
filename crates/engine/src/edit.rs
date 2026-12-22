@@ -515,6 +515,8 @@ pub enum Edit {
     /// forbidden actions, annotation flags, …).
     ConvertPdfA {
         level: pdfcraft_preflight::Level,
+        /// The output intent for a document with CMYK colour; without one such a document gets none.
+        cmyk: Option<pdfcraft_preflight::CmykIntent>,
     },
     /// Remove what identifies the document as meeting `standard` (PDF/A or PDF/X).
     RemoveStandardId {

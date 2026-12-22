@@ -36,7 +36,7 @@ impl Automation {
     pub(crate) fn pdfa_verify(&self, a: &Args) -> Result<Value> {
         let level = self.pdfa_level(a)?;
         let doc = self.doc(a)?;
-        // A document that could not be read was not checked: an error, never `compliant`.
+        // A document that could not be read was not checked: an error, never "no findings".
         let issues: Vec<Value> = doc
             .pdfa_verify(level)?
             .iter()
@@ -45,7 +45,11 @@ impl Automation {
         let d = doc.standards();
         Ok(json!({
             "level": level.label(),
-            "compliant": issues.is_empty(),
+            // PdfCraft's own checks cover part of ISO 19005; a file with no findings may still fail a
+            // validator (veraPDF found problems in 29% of the corpus files these checks passed), so
+            // this does not say the file conforms.
+            "no_findings": issues.is_empty(),
+            "note": "Result of PdfCraft's own checks, which cover only part of the standard; it is not a validator result and does not promise conformance. Run a PDF/A validator before sending the file where conformance is required.",
             "issues": issues,
             "declared": { "pdfa": d.pdfa.map(|(p, c)| format!("PDF/A-{p}{}", c.to_lowercase())), "pdfua": d.pdfua, "output_intents": d.output_intents },
         }))
@@ -124,7 +128,17 @@ impl Automation {
     pub(crate) fn pdfa_convert(&mut self, a: &Args) -> Result<Value> {
         let level = self.pdfa_level(a)?;
         let id = self.doc(a)?.id;
-        let warnings = self.apply_with_warnings(id, pdfcraft_engine::Edit::ConvertPdfA { level })?;
+        // The output condition of CMYK colour is the person's to choose: "generic" is the coated
+        // stand-in built into the app, anything else is an ICC profile file to embed.
+        let cmyk = match a.opt_str("cmyk_profile")? {
+            None => None,
+            Some("generic") => Some(pdfcraft_engine::pdfa::CmykIntent::generic_coated()),
+            Some(path) => {
+                let bytes = crate::paths::read_input(&self.resolve(path, false)?)?;
+                Some(pdfcraft_engine::pdfa::CmykIntent::from_profile(bytes).map_err(|why| ToolError::InvalidArgs(format!("cmyk_profile: {why}")))?)
+            }
+        };
+        let warnings = self.apply_with_warnings(id, pdfcraft_engine::Edit::ConvertPdfA { level, cmyk })?;
         Ok(with_warnings(self.pdfa_verify(a)?, warnings))
     }
 

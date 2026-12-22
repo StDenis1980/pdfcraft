@@ -192,12 +192,11 @@ fn a_failed_update_says_why_at_the_next_start() {
     super::notify_failed_update(&mut app, &paths);
     let notices = shown(app);
     assert!(notices.is_empty(), "{notices:?}");
-    // The file is outside PdfCraft's hands: a long one is cut, not shown whole (the update library
-    // already stops reading at 4096 bytes, so this one stays under that). Its start and its
+    // The file is outside PdfCraft's hands: a long one is cut, not shown whole (the reader keeps only its first 4096 bytes, so the end has to fit inside them). Its start and its
     // end stay, and the end of a failed put-back says where the previous files are.
     let long = format!(
         "couldn't replace pdfcraft.exe ({}); couldn't put back pdfcraft.exe (Access is denied). The previous files are in C:\\PdfCraft\\update-recovery-1",
-        "é".repeat(1_500)
+        "é".repeat(1_000)
     );
     std::fs::write(paths.logs().join("self-update-error.txt"), long).unwrap();
     let mut app = crate::startup::test_app();
@@ -212,7 +211,10 @@ fn a_failed_update_says_why_at_the_next_start() {
     super::notify_software_renderer(&mut app, eframe::wgpu::DeviceType::Cpu);
     super::notify_failed_update(&mut app, &paths);
     let notices = shown(app);
-    assert!(notices.iter().any(|n| n.contains("without a graphics processor")), "{notices:?}");
+    // The earlier notice is translated on a machine whose language isn't English: check that it
+    // is still there beside the reason, not its words.
+    assert_eq!(notices.len(), 2, "{notices:?}");
+    assert!(!notices[0].contains("Access is denied"), "the earlier notice comes first: {notices:?}");
     assert!(notices.iter().any(|n| n.contains("Access is denied")), "{notices:?}");
     let _ = std::fs::remove_dir_all(&root);
 }

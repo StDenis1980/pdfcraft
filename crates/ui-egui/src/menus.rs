@@ -229,6 +229,8 @@ const SIGN: &[&str] = &[
 const WINDOW: &[&str] = &["view.next_tab", "view.previous_tab"];
 const HELP: &[&str] = &[
     "help.shortcuts",
+    "help.export_settings",
+    "help.import_settings",
     SEP,
     "help.app_page",
     "help.github",
