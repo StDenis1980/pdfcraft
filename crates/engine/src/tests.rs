@@ -18579,3 +18579,47 @@ fn save_as_pdfa_embeds_a_font_the_file_does_not_carry() {
         - font.get(b"FirstChar").and_then(pdfcraft_cos::Object::as_int).unwrap();
     assert_eq!(widths.as_array().unwrap().len() as i64, last + 1, "one width per code");
 }
+
+/// A font with no /Encoding takes its codes from the standard Latin set, which differs from WinAnsi
+/// (code 0x27 is a right quote, 0xAE the "fi" ligature). Save as PDF/A embeds it with a WinAnsi
+/// encoding that keeps those letters through differences, so the text reads as before.
+#[test]
+fn save_as_pdfa_embeds_a_font_with_no_encoding_and_keeps_its_letters() {
+    let pdf = pdfcraft_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>")
+        .stream("", "BT /F1 14 Tf 20 100 Td (It's \\256nal) Tj ET")
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+        .build();
+    let level = pdfcraft_preflight::Level::A2b;
+    let mut s = Session::new();
+    let id = s.open("n.pdf", None, Arc::new(pdf), None).expect("opens");
+    let before = page_texts(&s, id);
+    s.apply(id, Edit::ConvertPdfA { level }).unwrap();
+    let issues = s.get(id).unwrap().pdfa_verify(level).unwrap();
+    assert!(issues.is_empty(), "{issues:?}");
+    assert_eq!(page_texts(&s, id), before, "the letters are the ones the file meant");
+}
+
+/// A text field with no appearance stream is drawn from its value, so Save as PDF/A does not leave
+/// it as a widget with nothing to show (6.3.3).
+#[test]
+fn save_as_pdfa_draws_a_field_that_has_no_appearance() {
+    let pdf = pdfcraft_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] /DA (/Helv 12 Tf 0 g) /DR << /Font << /Helv 6 0 R >> >> >> >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Annots [5 0 R] >>")
+        .stream("", "q Q")
+        .obj("<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (Ana) /Rect [20 100 200 120] /F 4 /P 3 0 R >>")
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
+        .build();
+    let level = pdfcraft_preflight::Level::A2b;
+    let mut s = Session::new();
+    let id = s.open("f.pdf", None, Arc::new(pdf), None).expect("opens");
+    let issues = s.get(id).unwrap().pdfa_verify(level).unwrap();
+    assert!(issues.iter().any(|i| i.clause == "6.3.3"), "the widget has no appearance: {issues:?}");
+    s.apply(id, Edit::ConvertPdfA { level }).unwrap();
+    let issues = s.get(id).unwrap().pdfa_verify(level).unwrap();
+    assert!(!issues.iter().any(|i| i.clause == "6.3.3"), "{issues:?}");
+}
