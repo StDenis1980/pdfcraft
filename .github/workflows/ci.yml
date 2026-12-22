@@ -6,8 +6,13 @@ on:
   push:
     branches: [main]
   pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'ROADMAP.md'
+      - 'LICENSE*'
     # `labeled` so that adding `full-ci` to an open PR starts a run with Windows in it.
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
   workflow_dispatch:
 
 # The token is only used to check out the code: no job writes to the repository.
@@ -23,12 +28,12 @@ concurrency:
 jobs:
   # The shared gate doesn't check where git dependencies come from; release.yml runs the same job.
   git-sources:
-    if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event.action != 'labeled' || github.event.label.name == 'full-ci')
     # Tracks @main so suite-wide CI fixes reach every app without a PR in each repository.
     uses: storytold/craft-common-actions/.github/workflows/git-sources.yml@main
 
   gate:
-    if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event.action != 'labeled' || github.event.label.name == 'full-ci')
     # Tracks @main so suite-wide CI fixes reach every app without a PR in each repository.
     uses: storytold/craft-common-actions/.github/workflows/gate.yml@main
     with:
@@ -59,7 +64,8 @@ jobs:
   # builds: clippy, wasm) and save only the test build instead.
   gate-windows:
     if: >-
-      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci'))
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+      && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci'))
       && (github.event.action != 'labeled' || github.event.label.name == 'full-ci')
     uses: storytold/craft-common-actions/.github/workflows/gate.yml@main
     with:
