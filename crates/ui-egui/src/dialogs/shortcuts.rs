@@ -1,8 +1,9 @@
-//! Help ▸ Keyboard shortcuts: the framework's shortcuts dialog, read-only, over the catalog the keys run on and the
-//! keys the document view handles itself.
+//! Help ▸ Keyboard shortcuts: the framework's shortcuts dialog over the catalog the keys run on, and the keys the
+//! document view handles itself (listed, not changeable: the page view reads them from the engine's table). Every
+//! catalog key can be changed; the changes are saved with the settings and reach the command input at once.
 
-use craft::keymap::{CommandDef, Keymap, Platform, Scopes};
-use craft::menu::shortcuts::{DialogState, FixedRow, Options, ShortcutsDialog};
+use craft::keymap::{Binding, CommandDef, Keymap, Overrides, Platform, Scopes};
+use craft::menu::shortcuts::{DialogState, FixedRow, Options, Outcome, ShortcutsDialog};
 
 use crate::PdfCraftApp;
 use crate::commands::{
@@ -22,11 +23,11 @@ pub(crate) struct ShortcutsSession {
 /// The keymap the window lists: the catalog the keys run on, its labels in the current interface
 /// language and each command filed under the menu that lists it. The catalog itself keeps the
 /// English labels, and an English label stays an alias, so search finds a command by either.
-fn keymap(ctx: &egui::Context) -> Keymap {
+fn keymap(ctx: &egui::Context, overrides: &Overrides) -> Keymap {
     let defs = crate::commands::catalog::shared_catalog(crate::commands::mac_shortcuts(ctx), crate::commands::windows_shortcuts(ctx))
         .map(|c| c.defs().iter().map(localized).collect())
         .unwrap_or_default();
-    Keymap::new(defs, Scopes::new(), Platform::of_egui(ctx.os()))
+    Keymap::new(defs, Scopes::new(), Platform::of_egui(ctx.os())).with_overrides(overrides.clone())
 }
 
 /// `def` as the window shows it: labelled as the menus label it, under its menu bar path.
@@ -84,10 +85,18 @@ impl PdfCraftApp {
     // PLAN: the sheet gives `open_shortcuts()`; the fixed rows' key names need the context, so callers pass it (pdf-hub-w3, pdf-chrome-w10)
     pub(crate) fn open_shortcuts(&mut self, ctx: &egui::Context) {
         let mut options = Options::default();
-        options.editable = false;
+        options.sort_by_label = true;
+        options.accept = Some(Box::new(|_: &CommandDef, binding: &Binding| {
+            let chord = &binding.trigger.chord;
+            if chord.mods.cmd || chord.mods.ctrl || chord.mods.alt || chord.is_function_key() {
+                Ok(())
+            } else {
+                Err(tl!("Use a key combination with Ctrl, Alt or a function key.").to_string())
+            }
+        }));
         options.fixed = fixed_rows(ctx);
         // The catalog the keys run on, in the app scope; the page view's own keys are the fixed rows.
-        let keymap = keymap(ctx);
+        let keymap = keymap(ctx, &self.key_overrides);
         self.shortcuts = Some(ShortcutsSession { state: DialogState::new(), keymap, options, language: crate::i18n::current().code() });
     }
 
@@ -100,12 +109,21 @@ impl PdfCraftApp {
         options.fixed = fixed_rows(ui.ctx());
         // The interface language changed while the window is open: list the labels in the new one.
         if *language != crate::i18n::current().code() {
-            *listed = keymap(ui.ctx());
+            *listed = keymap(ui.ctx(), listed.overrides());
             *language = crate::i18n::current().code();
         }
-        ShortcutsDialog::new(listed).options(options).show(ui, state);
+        let shown = ShortcutsDialog::new(listed).options(options).show(ui, state);
+        let changed = matches!(shown.outcome, Some(Outcome::Changed | Outcome::Ok | Outcome::Cancel)) || !state.is_open();
+        let next = changed.then(|| listed.overrides().clone());
         if !state.is_open() {
             self.shortcuts = None;
+        }
+        // Each edit applies at once and is saved with the settings.
+        if let Some(next) = next
+            && next.iter().ne(self.key_overrides.iter())
+        {
+            self.key_overrides = std::sync::Arc::new(next);
+            self.save_settings();
         }
     }
 }

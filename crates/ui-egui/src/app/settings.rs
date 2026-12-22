@@ -255,6 +255,53 @@ impl Session {
     pub const KEY: &'static str = "session";
 }
 
+/// The user's custom keyboard shortcuts (Help ▸ Keyboard shortcuts). Shared (`Arc`) so the command input
+/// can tell a change by identity, and a wrapper because `Overrides` has no `PartialEq`, which the settings
+/// store needs to see whether a save is due.
+#[derive(Clone, Debug, Default)]
+pub struct Shortcuts(std::sync::Arc<craft::keymap::Overrides>);
+
+impl Shortcuts {
+    pub(crate) fn new(overrides: craft::keymap::Overrides) -> Self {
+        Shortcuts(std::sync::Arc::new(overrides))
+    }
+
+    /// The overrides, shared.
+    pub(crate) fn shared(&self) -> std::sync::Arc<craft::keymap::Overrides> {
+        self.0.clone()
+    }
+}
+
+impl PartialEq for Shortcuts {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0) || self.0.iter().eq(other.0.iter())
+    }
+}
+
+impl Serialize for Shortcuts {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Shortcuts {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        craft::keymap::Overrides::deserialize(d).map(Shortcuts::new)
+    }
+}
+
+/// Tinta Office: the keys the user changed.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Keys {
+    pub shortcuts: Shortcuts,
+}
+
+impl Keys {
+    /// The table's name in `config.toml`.
+    pub const KEY: &'static str = "keys";
+}
+
 /// Everything PdfCraft keeps for the user.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -269,6 +316,7 @@ pub struct PdfCraftSettings {
     pub recent: Recent,
     pub hotbar: Hotbar,
     pub session: Session,
+    pub keys: Keys,
 }
 
 impl Settings for PdfCraftSettings {
@@ -798,7 +846,7 @@ pub fn import_json(text: &str) -> (PdfCraftSettings, Vec<SectionError>) {
 
     let session = Session { last_session: root.get("last_session").and_then(session_text) };
 
-    (PdfCraftSettings { layout, print, behavior, view, comment, signature, dock, recent, hotbar, session }, errors)
+    (PdfCraftSettings { layout, print, behavior, view, comment, signature, dock, recent, hotbar, session, keys: Keys::default() }, errors)
 }
 
 /// A saved session as the JSON text of the current [`craft::platform::session::Session`]. The last

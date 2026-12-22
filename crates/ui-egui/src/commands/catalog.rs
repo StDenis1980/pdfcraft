@@ -158,7 +158,10 @@ pub(crate) fn command_input(app: &mut PdfCraftApp, ctx: &egui::Context) -> Comma
     // fields, at once, as `run_fired` sends them.
     let organize = app.active.and_then(|i| app.views.get(i)).is_some_and(|v| v.organize);
     let reads_clipboard = !organize && !app.is_preparing();
-    let mut input = CommandInput::new().gate(CommandGate::new(gated, |gated, _| !*gated)).paste_reads_clipboard(reads_clipboard);
+    let mut input = CommandInput::new()
+        .gate(CommandGate::new(gated, |gated, _| !*gated))
+        .paste_reads_clipboard(reads_clipboard)
+        .overrides(app.key_overrides.clone());
     if let Some(catalog) = shared_catalog(super::mac_shortcuts(ctx), super::windows_shortcuts(ctx)) {
         input = input.catalog(catalog);
     }

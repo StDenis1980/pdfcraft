@@ -490,6 +490,9 @@ pub const COMMANDS: &[CommandSpec] = &[
         Nothing,
         "messages-square",
     ),
+    // Tinta Office: all settings to a file and back, to restore them after a reinstall (the UI's `settings_file`).
+    c("help.export_settings", "Export settings…", HELP, None, Nothing, "file-down"),
+    c("help.import_settings", "Import settings…", HELP, None, Nothing, "open"),
     c("help.app_page", "PdfCraft web page", HELP, None, Nothing, "globe"),
     c("help.github", "PdfCraft on GitHub", HELP, None, Nothing, "code-xml"),
     c("help.website", if pdfcraft_brand::REBRANDED { crate::links::ORIGIN_LABEL } else { "ArtCraft website" }, HELP, None, Nothing, "open"),
