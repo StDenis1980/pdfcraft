@@ -44,6 +44,7 @@ mod commands;
 pub mod control;
 mod menus;
 mod properties_session;
+pub mod settings_file;
 pub mod tinta_feedback;
 pub mod tinta_reports;
 pub mod tinta_share;
@@ -254,6 +255,8 @@ pub struct PdfCraftApp {
     file_panels: Option<craft::dialogs::service::FilePanels>,
     /// The settings store the preferences are read from and written to.
     pub(crate) settings: Option<settings::Store>,
+    /// Tinta Office: the keys the user changed, handed to the command input ([`dialogs::shortcuts`]).
+    pub(crate) key_overrides: std::sync::Arc<craft::keymap::Overrides>,
     /// The dialogs, prompts and notices the app has open, and their results.
     pub dialogs: craft::ui::dialog::DialogHost,
     /// The questions an open asks (password, unlock, links, full screen) on the dialog host.
