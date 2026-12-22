@@ -165,6 +165,29 @@ pub fn document_latin_fonts(bold: bool) -> Vec<&'static EmbeddedFace> {
     vec![if bold { &INTER_SEMIBOLD_FACE } else { &INTER_REGULAR_FACE }]
 }
 
+/// The faces that stand in for Latin, Greek and Cyrillic document text of the given look, best
+/// first: Liberation Serif, Sans or Mono in the matching weight and slant (they cover those
+/// scripts and match Times, Helvetica and Courier in size) when the build has craft-fonts' Latin
+/// set, then the bundled Inter, which has no serif, monospace or italic.
+pub fn document_latin_fonts_like(serif: bool, mono: bool, bold: bool, italic: bool) -> Vec<&'static EmbeddedFace> {
+    let family = if mono {
+        "Liberation Mono"
+    } else if serif {
+        "Liberation Serif"
+    } else {
+        "Liberation Sans"
+    };
+    let style = match (bold, italic) {
+        (false, false) => "Regular",
+        (true, false) => "Bold",
+        (false, true) => "Italic",
+        (true, true) => "Bold Italic",
+    };
+    let mut out: Vec<&'static EmbeddedFace> = CRAFT_FONTS.iter().filter(|f| f.family == family && f.style == style).collect();
+    out.extend(document_latin_fonts(bold));
+    out
+}
+
 fn document_face(faces: &[EmbeddedFace], serif: bool, bold: bool) -> Option<&EmbeddedFace> {
     document_faces(faces, serif, bold).into_iter().next()
 }
