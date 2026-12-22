@@ -59,6 +59,11 @@ fn fixed_rows(ctx: &egui::Context) -> Vec<FixedRow> {
     let group = tl!("Document view");
     // The zoom, rotate, page, tool and find keys are catalog commands (listed above and changeable); these stay with the view.
     [
+        // The find bar's own keys; its Find Next / Find Previous chords are catalog commands, listed and changeable above.
+        (
+            format!("{} / {}+{}", crate::i18n::key_name("Enter"), crate::i18n::key_name("Shift"), crate::i18n::key_name("Enter")),
+            tl!("Next / previous match").to_string(),
+        ),
         (key(COPY), tl!("Copy selected text").to_string()),
         (named("Double-click"), tl!("Select a word").to_string()),
         (crate::i18n::key_name("Esc").to_string(), tl!("Clear selection / close find").to_string()),

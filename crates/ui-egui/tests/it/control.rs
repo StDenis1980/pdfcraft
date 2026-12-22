@@ -1158,7 +1158,8 @@ fn preferences_menu_and_shortcut_allow_switching_interface_languages() {
     }
     let english = ok(&mut h, &c, "ui.inspect", json!({ "query": "Next / previous match" }));
     assert_eq!(english["count"], 0);
-    ok(&mut h, &c, "ui.click", json!({ "label": "閉じる" }));
+    // The window is editable now: it ends with OK and Cancel, not Close.
+    ok(&mut h, &c, "ui.click", json!({ "label": "OK" }));
     assert_eq!(ok(&mut h, &c, "ui.state", json!({}))["documents"][0]["name"], "doc.pdf");
 }
 
