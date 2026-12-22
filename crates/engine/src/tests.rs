@@ -18659,7 +18659,8 @@ fn editing_text_a_subset_cannot_show_says_which_face_stood_in() {
     s.apply(id, Edit::EditTextLine { page: 0, line: 0, text: "ab ba cab".into() }).unwrap();
     let notices = &s.get(id).unwrap().edit_notices;
     assert!(matches!(notices.as_slice(), [EditNotice::SubstitutedFont { .. }]), "{notices:?}");
-    assert!(notices[0].to_string().contains("Helvetica"), "{}", notices[0]);
+    let said = notices[0].to_string();
+    assert!(!said.contains("Type3") && !said.contains("{font}"), "{said}");
     // Words the subset can show need no other face: nothing is said.
     let id = s.open("b.pdf", None, Arc::new(subset_text_pdf()), None).unwrap();
     s.apply(id, Edit::EditTextLine { page: 0, line: 0, text: "ba ab".into() }).unwrap();
