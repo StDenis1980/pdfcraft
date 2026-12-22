@@ -22,15 +22,17 @@ function Get-CraftFontNoticeRow([string] $rootPath, [string] $manifest, [string]
 function Get-CraftFontNotices([string] $FontRoot, [bool] $RequireChinese = $false) {
   $rootPath = (Resolve-Path -LiteralPath $FontRoot).Path
   $notices = @{}
-  foreach ($name in 'manifest.txt', 'simplified-chinese-manifest.txt') {
+  foreach ($name in 'manifest.txt', 'simplified-chinese-manifest.txt', 'latin-manifest.txt') {
     $manifest = Join-Path $rootPath "fonts/$name"
     if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
-      if ($name -eq 'manifest.txt' -or $RequireChinese) { throw "Missing font manifest: $manifest" }
+      if ($name -eq 'manifest.txt' -or ($name -eq 'simplified-chinese-manifest.txt' -and $RequireChinese)) { throw "Missing font manifest: $manifest" }
       continue
     }
     foreach ($line in Get-Content -LiteralPath $manifest) {
       $line = $line.Trim()
       if (-not $line -or $line.StartsWith('#')) { continue }
+      # Only the Liberation faces of the Latin catalog are embedded (crates/fonts/build.rs).
+      if ($name -eq 'latin-manifest.txt' -and -not $line.StartsWith('Liberation ')) { continue }
       $entry = Get-CraftFontNoticeRow $rootPath $manifest $line
       $notices[$entry.Family] = $entry.Notice
     }
