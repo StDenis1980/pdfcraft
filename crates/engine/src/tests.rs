@@ -3019,7 +3019,7 @@ fn permissions_password_restricts_others_but_not_this_session() {
 /// it needs the same rights as removing security, not just the right to make changes (#3921).
 #[test]
 fn convert_to_pdfa_needs_the_owners_rights_on_an_encrypted_document() {
-    let pdfa = || Edit::ConvertPdfA { level: pdfcraft_preflight::Level::A2b };
+    let pdfa = || Edit::ConvertPdfA { level: pdfcraft_preflight::Level::A2b, cmyk: None };
     let refused = Err(EditError::NotPermitted("removing the encryption, which PDF/A forbids"));
     // Changes allowed; printing (bit 3) and copying (bit 5) withheld.
     let bytes = protected("pw", "owner", !((1 << 2) | (1 << 4)));
@@ -18150,7 +18150,7 @@ fn save_as_pdfa_saves_a_compliant_file_header() {
     for bytes in [plain, newer] {
         let mut s = Session::new();
         let id = s.open("x.pdf", None, Arc::new(bytes), None).unwrap();
-        s.apply(id, Edit::ConvertPdfA { level: pdfcraft_preflight::Level::A2b }).unwrap();
+        s.apply(id, Edit::ConvertPdfA { level: pdfcraft_preflight::Level::A2b, cmyk: None }).unwrap();
         let saved = s.save_bytes(id).unwrap();
         assert!(saved.starts_with(b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n"), "{:?}", String::from_utf8_lossy(&saved[..20]));
         let reopened = pdfcraft_cos::Document::open(saved).unwrap();
@@ -18561,7 +18561,7 @@ fn save_as_pdfa_embeds_a_font_the_file_does_not_carry() {
     let before = page_texts(&s, id);
     let issues = s.get(id).unwrap().pdfa_verify(level).unwrap();
     assert!(issues.iter().any(|i| i.clause == "6.2.11.4"), "{issues:?}");
-    s.apply(id, Edit::ConvertPdfA { level }).unwrap();
+    s.apply(id, Edit::ConvertPdfA { level, cmyk: None }).unwrap();
     let issues = s.get(id).unwrap().pdfa_verify(level).unwrap();
     assert!(issues.is_empty(), "{issues:?}");
     assert_eq!(page_texts(&s, id), before, "the text reads as it did");

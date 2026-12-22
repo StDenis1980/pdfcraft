@@ -1103,10 +1103,10 @@ pub(crate) fn run_edit(doc: &mut pdfcraft_cos::Document, edit: &Edit, cx: &mut E
                 None => pdfcraft_forms::recalculate(doc)?,
             };
         }
-        Edit::ConvertPdfA { level } => {
+        Edit::ConvertPdfA { level, cmyk } => {
             // Fonts the file does not carry are embedded first (6.2.11.4); the verifier then sees them as embedded.
             pdfcraft_fonts::substitute_embed::embed_missing(doc);
-            pdfcraft_preflight::convert(doc, *level).map_err(|e| EditError::Invalid(e.to_string()))?;
+            pdfcraft_preflight::convert_with(doc, *level, cmyk.as_ref()).map_err(|e| EditError::Invalid(e.to_string()))?;
         }
         Edit::RemoveStandardId { standard } => pdfcraft_organize::remove_standard_id(doc, *standard)?,
         Edit::SetDocumentScript { name, script } => pdfcraft_forms::set_document_script(doc, name, script.as_deref())?,
