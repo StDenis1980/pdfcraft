@@ -25,9 +25,11 @@ use std::path::PathBuf;
 pub mod fixtures;
 pub mod input;
 
-/// Numeric fields follow the formatting region even when the interface language is English.
+/// A number as the test app's fields read it. The test apps pin an English-format region
+/// (`control::english_catalogs`), whatever the machine's region is, so a machine with a decimal comma
+/// (es-ES) must still type a point.
 pub fn typed_decimal(value: f64, places: usize) -> String {
-    craft_i18n::Format::new(&craft_i18n::Region::system(), craft_i18n::Digits::Locale).number_ungrouped(value, places)
+    craft_i18n::Format::new(&craft_i18n::Region::from_tag("en-US"), craft_i18n::Digits::Latin).number_ungrouped(value, places)
 }
 
 /// Step frames until `ready` holds or 30 seconds pass, and say whether it held. For background work
