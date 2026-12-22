@@ -41,7 +41,7 @@ if ($FontsDir -and (Test-Path $FontsDir)) {
   # The checkout must list the presentation families Presenta relies on (an old pin lacks them).
   $latin = Join-Path $FontsDir 'fonts\latin-manifest.txt'
   $missing = @('Montserrat', 'Bebas Neue') | Where-Object { -not (Test-Path $latin) -or -not (Select-String -Path $latin -SimpleMatch $_ -Quiet) }
-  if ($missing -and -not $AllowNoFonts) { throw "craft-fonts at '$FontsDir' does not list: $($missing -join ', '). Update it (git -C $FontsDir fetch; checkout 16bbfc3 or newer), or pass -AllowNoFonts for a throw-away build." }
+  if ($missing -and -not $AllowNoFonts) { throw "craft-fonts at '$FontsDir' does not list: $($missing -join ', '). Use the StDenis1980/craft-fonts fork at main (storytold's 16bbfc3 lacks Bebas Neue): git -C $FontsDir remote add fork https://github.com/StDenis1980/craft-fonts; fetch fork; checkout fork/main. Or pass -AllowNoFonts for a throw-away build." }
 } elseif ($AllowNoFonts) {
   Write-Warning "no craft-fonts at '$FontsDir': builds without CRAFT_FONTS_DIR (-AllowNoFonts)"
 } else {
