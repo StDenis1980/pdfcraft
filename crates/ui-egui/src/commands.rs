@@ -15,24 +15,9 @@ use pdfcraft_engine::commands::{self, CommandSpec, Shortcut};
 
 use crate::{Mode, PdfCraftApp, PropsTab, RightPanel, SaveTarget};
 
-/// Chords of the catalog's view commands, for the View menu, tooltips and Help ▸ Keyboard
-/// shortcuts. Keep them in step with the catalog's bindings.
-pub(crate) const ACTUAL_SIZE: Shortcut = Shortcut::cmd("1");
-pub(crate) const PAGE_LEVEL: Shortcut = Shortcut::cmd("0");
-pub(crate) const FIT_WIDTH: Shortcut = Shortcut::cmd("2");
-pub(crate) const ZOOM_IN: Shortcut = Shortcut::cmd("+");
-pub(crate) const ZOOM_OUT: Shortcut = Shortcut::cmd("−");
-pub(crate) const ROTATE_CW: Shortcut = Shortcut::cmd_shift("+");
-pub(crate) const ROTATE_CCW: Shortcut = Shortcut::cmd_shift("−");
-pub(crate) const FIND_NEXT: Shortcut = Shortcut::cmd("G");
-pub(crate) const FIND_PREV: Shortcut = Shortcut::cmd_shift("G");
+/// Chords the menus and the shortcuts window write for Copy and Select all, which the framework's clipboard owns.
 pub(crate) const COPY: Shortcut = Shortcut::cmd("C");
 pub(crate) const SELECT_ALL: Shortcut = Shortcut::cmd("A");
-pub(crate) const PAGE_PREV: Shortcut = Shortcut::cmd("←");
-pub(crate) const PAGE_NEXT: Shortcut = Shortcut::cmd("→");
-/// Go to first / last page beside Home and End (`canvas::navigation`).
-pub(crate) const FIRST_PAGE: Shortcut = Shortcut::cmd_shift("↑");
-pub(crate) const LAST_PAGE: Shortcut = Shortcut::cmd_shift("↓");
 
 /// Whether shortcuts are written the macOS way (`⇧⌘S`) rather than `Ctrl+Shift+S`. egui knows the
 /// platform from the build target, and on the web from the browser's user agent. The catalog picks
