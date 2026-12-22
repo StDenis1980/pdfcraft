@@ -23,6 +23,7 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+mod cmyk_intent;
 mod gstate;
 mod header;
 pub mod icc;
@@ -36,6 +37,7 @@ mod xmp;
 mod xmp_extension;
 mod xmp_types;
 
+pub use cmyk_intent::CmykIntent;
 pub use inks::{Ink, InkList, MAX_INKS, inks};
 use pdfcraft_cos::{Dict, Document, ObjRef, Object, PdfString, Stream};
 
@@ -1622,6 +1624,12 @@ fn convert_direct_page_annots(
 
 /// Make `doc` conform to `level` as far as possible, then re-check it.
 pub fn convert(doc: &mut Document, level: Level) -> Result<Report, pdfcraft_cos::CosError> {
+    convert_with(doc, level, None)
+}
+
+/// [`convert`], adding `cmyk` as the output intent when the document uses CMYK colour and has no
+/// PDF/A output intent yet. Without it such a document is left without one, as `convert` does.
+pub fn convert_with(doc: &mut Document, level: Level, cmyk: Option<&CmykIntent>) -> Result<Report, pdfcraft_cos::CosError> {
     let mut fixed = Vec::new();
     if doc.trailer().get(b"Encrypt").is_some() {
         doc.remove_encryption();
@@ -1679,6 +1687,25 @@ pub fn convert(doc: &mut Document, level: Level) -> Result<Report, pdfcraft_cos:
         list.push(Object::Dict(oi));
         cat.set(b"OutputIntents".to_vec(), Object::Array(list));
         fixed.push("Added an sRGB output intent".into());
+    }
+    if !has_pdfa_intent(doc)
+        && colour.cmyk
+        && !colour.incomplete
+        && let Some(intent) = cmyk
+    {
+        let mut icc = Dict::new();
+        icc.set(b"N".to_vec(), Object::Int(4));
+        let profile = doc.add(Object::Stream(Stream::flate(icc, &intent.profile)));
+        let mut oi = Dict::new();
+        oi.set(b"Type".to_vec(), Object::name("OutputIntent"));
+        oi.set(b"S".to_vec(), Object::name("GTS_PDFA1"));
+        oi.set(b"OutputConditionIdentifier".to_vec(), PdfString::text(&intent.identifier));
+        oi.set(b"Info".to_vec(), PdfString::text(&intent.info));
+        oi.set(b"DestOutputProfile".to_vec(), Object::Ref(profile));
+        let mut list = cat.get(b"OutputIntents").map(|o| doc.resolve(o)).and_then(|o| o.as_array().cloned()).unwrap_or_default();
+        list.push(Object::Dict(oi));
+        cat.set(b"OutputIntents".to_vec(), Object::Array(list));
+        fixed.push(format!("Added a CMYK output intent ({})", intent.info));
     }
     let x = xmp::packet(doc, level);
     let mut md = Dict::new();

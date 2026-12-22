@@ -1103,7 +1103,7 @@ pub(crate) fn run_edit(doc: &mut pdfcraft_cos::Document, edit: &Edit, cx: &mut E
                 None => pdfcraft_forms::recalculate(doc)?,
             };
         }
-        Edit::ConvertPdfA { level } => convert_pdfa(doc, *level)?,
+        Edit::ConvertPdfA { level, cmyk } => convert_pdfa(doc, *level, cmyk.as_ref())?,
         Edit::RemoveStandardId { standard } => pdfcraft_organize::remove_standard_id(doc, *standard)?,
         Edit::SetDocumentScript { name, script } => pdfcraft_forms::set_document_script(doc, name, script.as_deref())?,
         Edit::AddOcrText { page, words } => {
@@ -1419,13 +1419,17 @@ fn run_batch(doc: &mut pdfcraft_cos::Document, edits: &[Edit], cx: &mut EditCtx)
 
 /// Save as PDF/A: draws the fields that have no appearance, embeds the fonts the file does not
 /// carry (6.2.11.4; the verifier then sees them as embedded), then lets preflight fix the rest.
-fn convert_pdfa(doc: &mut pdfcraft_cos::Document, level: pdfcraft_preflight::Level) -> Result<(), EditError> {
+fn convert_pdfa(
+    doc: &mut pdfcraft_cos::Document,
+    level: pdfcraft_preflight::Level,
+    cmyk: Option<&pdfcraft_preflight::CmykIntent>,
+) -> Result<(), EditError> {
     // A field with no appearance stream is drawn from its value first (6.3.3), so the file looks
     // the same in a viewer that does not draw fields itself.
     if let Some(drawn) = pdfcraft_forms::with_field_appearances(doc) {
         *doc = drawn;
     }
     pdfcraft_fonts::substitute_embed::embed_missing(doc);
-    pdfcraft_preflight::convert(doc, level).map_err(|e| EditError::Invalid(e.to_string()))?;
+    pdfcraft_preflight::convert_with(doc, level, cmyk).map_err(|e| EditError::Invalid(e.to_string()))?;
     Ok(())
 }

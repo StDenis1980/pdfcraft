@@ -128,7 +128,17 @@ impl Automation {
     pub(crate) fn pdfa_convert(&mut self, a: &Args) -> Result<Value> {
         let level = self.pdfa_level(a)?;
         let id = self.doc(a)?.id;
-        let warnings = self.apply_with_warnings(id, pdfcraft_engine::Edit::ConvertPdfA { level })?;
+        // The output condition of CMYK colour is the person's to choose: "generic" is the coated
+        // stand-in built into the app, anything else is an ICC profile file to embed.
+        let cmyk = match a.opt_str("cmyk_profile")? {
+            None => None,
+            Some("generic") => Some(pdfcraft_engine::pdfa::CmykIntent::generic_coated()),
+            Some(path) => {
+                let bytes = crate::paths::read_input(&self.resolve(path, false)?)?;
+                Some(pdfcraft_engine::pdfa::CmykIntent::from_profile(bytes).map_err(|why| ToolError::InvalidArgs(format!("cmyk_profile: {why}")))?)
+            }
+        };
+        let warnings = self.apply_with_warnings(id, pdfcraft_engine::Edit::ConvertPdfA { level, cmyk })?;
         Ok(with_warnings(self.pdfa_verify(a)?, warnings))
     }
 
