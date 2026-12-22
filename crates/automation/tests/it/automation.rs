@@ -11462,7 +11462,7 @@ fn pdfa_through_tools() {
     let mut a = auto(&dir);
     let doc = ok(&mut a, "doc_create", json!({ "from": "text", "text": "Archive me" }))["doc"].as_u64().unwrap();
     let r = ok(&mut a, "pdfa_verify", json!({ "doc": doc }));
-    assert_eq!(r["compliant"], false);
+    assert_eq!(r["no_findings"], false);
     assert!(r["issues"].as_array().unwrap().iter().any(|i| i["clause"] == "6.6.2.1"), "{r}");
     let r = ok(&mut a, "pdfa_convert", json!({ "doc": doc, "level": "3b" }));
     assert_eq!(r["declared"]["pdfa"], "PDF/A-3b", "{r}");

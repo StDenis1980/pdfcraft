@@ -158,57 +158,64 @@ impl StackDialog for PdfaDialog {
     fn show(&mut self, ui: &mut Ui, _: &DialogStack) -> Option<DialogResult<()>> {
         let PdfaDialog { form, shown, action, .. } = self;
         let before = form.level;
-        let out = FormDialog::new("PDF/A", Bind::bound(&mut *form))
-            .ok_label(tl!("Save as PDF/A").to_string())
-            .accept_stays_open(true)
-            .cancel_label(tl!("Close").to_string())
-            .alt_resets(false)
-            .extra_buttons([FooterButton::new(tl!("Verify").to_string(), DialogRole::Other)])
-            .show(ui, |ui, _, f| {
-                Text::new(crate::i18n::fmt(tl!("Declared conformance: {shown}"), &[("shown", &shown.declared)])).show(ui);
-                if let Some(label) = &shown.remove
-                    && Button::new(label.clone()).show(ui).clicks > 0
-                {
-                    *action = Some(Action::Remove);
-                }
-                if !shown.intents.is_empty() {
-                    let list = shown.intents.join(", ");
-                    Text::new(crate::i18n::fmt(tl!("Output intent: {list}"), &[("list", &list)])).shade(Shade::Muted).show(ui);
-                }
-                let levels = [Level::A2b, Level::A3b].map(|l| Entry::new(l, l.label().to_string()));
-                let caption = tl!("Conformance level:").to_string();
-                Field::new(caption.clone()).show(ui, |ui, _| {
-                    if let Some(l) = Select::new(caption.clone(), Bind::given(f.level), &levels).show(ui).value().copied() {
-                        f.level = l;
+        let out =
+            FormDialog::new("PDF/A", Bind::bound(&mut *form))
+                .ok_label(tl!("Save as PDF/A").to_string())
+                .accept_stays_open(true)
+                .cancel_label(tl!("Close").to_string())
+                .alt_resets(false)
+                .extra_buttons([FooterButton::new(tl!("Verify").to_string(), DialogRole::Other)])
+                .show(ui, |ui, _, f| {
+                    Text::new(crate::i18n::fmt(tl!("Declared conformance: {shown}"), &[("shown", &shown.declared)])).show(ui);
+                    if let Some(label) = &shown.remove
+                        && Button::new(label.clone()).show(ui).clicks > 0
+                    {
+                        *action = Some(Action::Remove);
                     }
-                });
-                match &shown.issues {
-                    None => {
-                        Text::new(tl!("Verify to see what the document needs.").to_string()).shade(Shade::Muted).show(ui);
+                    if !shown.intents.is_empty() {
+                        let list = shown.intents.join(", ");
+                        Text::new(crate::i18n::fmt(tl!("Output intent: {list}"), &[("list", &list)])).shade(Shade::Muted).show(ui);
                     }
-                    Some(Err(why)) => {
-                        Text::new(crate::i18n::fmt(tl!("Could not verify: {why}"), &[("why", why)])).show(ui);
-                    }
-                    Some(Ok(v)) if v.is_empty() => {
-                        Text::new(crate::i18n::fmt(
-                            tl!("PdfCraft's checks found no problems for {level}. This is not a validator result."),
-                            &[("level", f.level.label())],
-                        ))
+                    let levels = [Level::A2b, Level::A3b].map(|l| Entry::new(l, l.label().to_string()));
+                    let caption = tl!("Conformance level:").to_string();
+                    Field::new(caption.clone()).show(ui, |ui, _| {
+                        if let Some(l) = Select::new(caption.clone(), Bind::given(f.level), &levels).show(ui).value().copied() {
+                            f.level = l;
+                        }
+                    });
+                    match &shown.issues {
+                        None => {
+                            Text::new(tl!("Verify to see what the document needs.").to_string()).shade(Shade::Muted).show(ui);
+                        }
+                        Some(Err(why)) => {
+                            Text::new(crate::i18n::fmt(tl!("Could not verify: {why}"), &[("why", why)])).show(ui);
+                        }
+                        Some(Ok(v)) if v.is_empty() => {
+                            Text::new(crate::i18n::fmt(
+                                tl!("PdfCraft's checks found no problems for {level}. This is not a validator result."),
+                                &[("level", f.level.label())],
+                            ))
+                            .show(ui);
+                            Text::new(
+                            tl!("These checks cover only part of PDF/A. Use a PDF/A validator before sending the file where conformance is required.")
+                                .to_string(),
+                        )
+                        .shade(Shade::Muted)
                         .show(ui);
+                        }
+                        Some(Ok(v)) => {
+                            let findings: Vec<Finding> = v.iter().enumerate().map(|(n, i)| finding(n as u64, i)).collect();
+                            FindingsSummary::new(&findings).show(ui);
+                            // The dialog's body scrolls: the list takes its full height and owns no scroll of its own.
+                            FindingsList::new(tl!("PDF/A problems").to_string()).natural_height(true).show_items(
+                                ui,
+                                &Findings::new(&findings),
+                                &mut |key, icx| findings[*key as usize].row(&icx.words::<FindingsWords>()),
+                            );
+                        }
                     }
-                    Some(Ok(v)) => {
-                        let findings: Vec<Finding> = v.iter().enumerate().map(|(n, i)| finding(n as u64, i)).collect();
-                        FindingsSummary::new(&findings).show(ui);
-                        // The dialog's body scrolls: the list takes its full height and owns no scroll of its own.
-                        FindingsList::new(tl!("PDF/A problems").to_string()).natural_height(true).show_items(
-                            ui,
-                            &Findings::new(&findings),
-                            &mut |key, icx| findings[*key as usize].row(&icx.words::<FindingsWords>()),
-                        );
-                    }
-                }
-                true
-            });
+                    true
+                });
         if form.level != before {
             shown.issues = None;
         }
