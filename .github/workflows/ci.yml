@@ -3,8 +3,10 @@ name: CI
 # Quality gates for every push to main and every pull request (`cargo xtask ci`), through the
 # suite's shared gate workflow in craft-common-actions. Nightly fuzzing is in fuzz.yml.
 on:
-  push:
-    branches: [main]
+  # Not on every push to main: a run per merge held the runners for over an hour on 22 Dec.
+  # main gets the full gate once a night and on demand; pull requests still run it before merge.
+  schedule:
+    - cron: '23 4 * * *'
   pull_request:
     paths-ignore:
       - '**/*.md'
