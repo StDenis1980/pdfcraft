@@ -106,7 +106,7 @@ impl PdfCraftApp {
     /// Converts, then what is left to fix; `None` when the conversion did not apply.
     fn pdfa_convert(&mut self, ctx: &egui::Context) -> Option<Result<Vec<Issue>, String>> {
         let level = self.pdfa.level;
-        if !self.apply_edit(ctx, pdfcraft_engine::Edit::ConvertPdfA { level }) {
+        if !self.apply_edit(ctx, pdfcraft_engine::Edit::ConvertPdfA { level, cmyk: None }) {
             return None;
         }
         let issues = match self.pdfa_verify().unwrap_or(Ok(Vec::new())) {

@@ -175,6 +175,20 @@ fn convert_does_not_give_cmyk_documents_an_srgb_output_intent() {
     assert!(r.remaining.iter().all(|i| !i.fixable));
 }
 
+/// Given a CMYK profile, convert adds it as the output intent, and the problems about CMYK and
+/// the missing output intent are gone; a file that is not a CMYK output profile is refused.
+#[test]
+fn convert_with_a_cmyk_profile_gives_a_cmyk_document_an_output_intent() {
+    let mut doc = cmyk_page("", "q 200 0 0 200 0 0 cm /Im0 Do Q", &[]);
+    let intent = CmykIntent::generic_coated();
+    let r = convert_with(&mut doc, Level::A2b, Some(&intent)).unwrap();
+    assert!(r.fixed.iter().any(|f| f.starts_with("Added a CMYK output intent")), "{:?}", r.fixed);
+    let left = messages(&r.remaining);
+    assert!(!left.iter().any(|m| m.contains("output intent") || m.contains("DeviceCMYK")), "{left:#?}");
+    assert_eq!(declared(&doc).output_intents.len(), 1);
+    assert!(CmykIntent::from_profile(icc::srgb()).is_err());
+}
+
 /// Issue #667: verify checks the output intent's colour space against the device colour the
 /// pages use, not only that an output intent exists.
 #[test]
