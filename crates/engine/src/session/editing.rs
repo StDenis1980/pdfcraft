@@ -497,6 +497,8 @@ impl Session {
             checked_bytes = Some(written);
         }
         let mut notices = edit_notices(&edit, &editor.cos, &next);
+        // Words the text's own font couldn't show were set in another face: said, not silent.
+        notices.extend(cx.substituted.take().map(|font| EditNotice::SubstitutedFont { font }));
         // Places applied redactions left that still hold the removed text, and what became of
         // the PDF/A or PDF/UA identification in the XMP they removed: said, not silent.
         notices.extend(cx.redaction_elsewhere.filter(|e| e.total() > 0 || e.unsearched).map(EditNotice::RedactionElsewhere));
