@@ -333,4 +333,14 @@ mod tests {
         assert!(import(&here, r#"{"format":"craft-settings","version":1,"app":"gridcraft","settings":{}}"#).is_err());
         assert!(import(&here, r#"{"format":"craft-settings","version":99,"app":"pdfcraft","settings":{}}"#).is_err());
     }
+
+    /// A file written by version 1 of the format keeps loading: this text is frozen. If a change makes it fail, keep reading
+    /// the old shape (or raise the version) instead of editing the text.
+    #[test]
+    fn a_file_written_by_version_one_still_loads() {
+        let frozen = r#"{"format":"craft-settings","version":1,"app":"pdfcraft","settings":{"keys":{"shortcuts":{"view.zoom.in":["Mod+Shift+K"]}}}}"#;
+        let (got, skipped) = import(&PdfCraftSettings::default(), frozen).unwrap();
+        assert_eq!(got.keys.shortcuts.shared().get("view.zoom.in"), Some(&["Mod+Shift+K".to_string()][..]));
+        assert_eq!(skipped, 0);
+    }
 }
