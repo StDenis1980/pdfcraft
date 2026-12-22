@@ -72,7 +72,11 @@ fn embed_one(doc: &mut Document, font: &Dict, at: ObjRef, programs: &mut HashMap
     {
         return None;
     }
-    if !latin_encoding(doc, font) {
+    // A font with no encoding, or one with only differences, takes its codes from the standard
+    // Latin set; it is given a WinAnsi base with differences for the codes that differ, so it
+    // draws the same letters in a TrueType font (6.2.11.6).
+    let rebased = !latin_encoding(doc, font);
+    if rebased && !standard_based(doc, font) {
         return None;
     }
     let flags = descriptor.as_ref().and_then(|d| d.get(b"Flags")).and_then(Object::as_int).unwrap_or(0);
@@ -115,6 +119,7 @@ fn embed_one(doc: &mut Document, font: &Dict, at: ObjRef, programs: &mut HashMap
         || lower.contains("mono");
     let face = choose(serif && !mono, mono, bold, italic)?;
     let metrics = Metrics::from_dict(doc, font);
+    let encoding = rebased.then(|| win_ansi_with_differences(&metrics));
     let sfnt = FontRef::new(face.bytes).ok()?;
     let units = f64::from(sfnt.head().ok()?.units_per_em());
     let advances = sfnt.glyph_metrics(Size::unscaled(), LocationRef::default());
@@ -164,6 +169,9 @@ fn embed_one(doc: &mut Document, font: &Dict, at: ObjRef, programs: &mut HashMap
     doc.update_dict(at, |f| {
         f.set(b"Subtype".to_vec(), Object::name("TrueType"));
         f.set(b"BaseFont".to_vec(), Object::name(&name));
+        if let Some(e) = encoding {
+            f.set(b"Encoding".to_vec(), e);
+        }
         f.set(b"FirstChar".to_vec(), Object::Int(i64::from(first)));
         f.set(b"LastChar".to_vec(), Object::Int(i64::from(last)));
         f.set(b"Widths".to_vec(), Object::Array(widths));
@@ -182,6 +190,44 @@ fn latin_encoding(doc: &Document, font: &Dict) -> bool {
         Object::Dict(d) => matches!(d.name(b"BaseEncoding"), Some(b"WinAnsiEncoding" | b"MacRomanEncoding")),
         _ => false,
     }
+}
+
+/// Whether the font's codes come from the standard Latin set: no `/Encoding`, or a dictionary
+/// with differences and no base (or the standard one).
+fn standard_based(doc: &Document, font: &Dict) -> bool {
+    match font.get(b"Encoding").map(|e| doc.resolve(e)).as_deref() {
+        None => true,
+        Some(Object::Name(n)) => n.as_slice() == b"StandardEncoding",
+        Some(Object::Dict(d)) => d.name(b"BaseEncoding").is_none_or(|b| b == b"StandardEncoding"),
+        _ => false,
+    }
+}
+
+/// `/Encoding` for the stand-in: WinAnsi, with differences for the codes whose letter (as the
+/// document's own encoding reads it) is not WinAnsi's.
+fn win_ansi_with_differences(metrics: &Metrics) -> Object {
+    use craft_pdf::fonts::encodings::{NAMES, WIN_ANSI};
+    let mut differences = Vec::new();
+    let mut last: Option<u32> = None;
+    for code in 32u32..=255 {
+        let Some(want) = metrics.text_of(code).and_then(|t| t.chars().next()) else { continue };
+        if WIN_ANSI.get(code as usize) == Some(&u32::from(want)) {
+            continue;
+        }
+        let Some((glyph, _)) = NAMES.iter().find(|(_, u)| *u == u32::from(want)) else { continue };
+        if last != Some(code.wrapping_sub(1)) {
+            differences.push(Object::Int(i64::from(code)));
+        }
+        differences.push(Object::name(glyph));
+        last = Some(code);
+    }
+    let mut d = Dict::new();
+    d.set(b"Type".to_vec(), Object::name("Encoding"));
+    d.set(b"BaseEncoding".to_vec(), Object::name("WinAnsiEncoding"));
+    if !differences.is_empty() {
+        d.set(b"Differences".to_vec(), Object::Array(differences));
+    }
+    Object::Dict(d)
 }
 
 fn choose(serif: bool, mono: bool, bold: bool, italic: bool) -> Option<Chosen> {

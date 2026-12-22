@@ -220,6 +220,8 @@ pub const WORDINGS: &[&str] = &[
     "{} annotations aren't allowed",
     "A {} annotation isn't set to print, or is hidden",
     "A {} annotation has no appearance stream",
+    "A {} annotation's appearance dictionary has entries other than N",
+    "An optional content configuration has no name",
     "A {} annotation has additional actions",
     "A form field has additional actions",
     // Fonts, streams, images and embedded files.
@@ -681,6 +683,7 @@ pub fn verify(doc: &Document, level: Level) -> Vec<Issue> {
     check_xmp_packets(&objs, &located_issue);
     check_output_intent(doc, &objs, &mut issue);
     check_catalog_actions(doc, &mut issue);
+    check_optional_content_names(doc, &mut issue);
     // Pages: annotations and page actions.
     let pages = pdfcraft_model::pages(doc);
     // Each annotation's page: the first page that lists it.
@@ -909,6 +912,40 @@ fn check_output_intent(
         }
         None => {}
     }
+}
+
+/// 6.9: each optional content configuration (`/D` and every `/Configs` entry) has a non-empty `/Name`.
+fn check_optional_content_names(doc: &Document, issue: &mut impl FnMut(&'static str, &'static str, Option<String>, Option<usize>, bool)) {
+    for (_, config) in optional_content_configs(doc) {
+        if !config_named(doc, &config) {
+            issue("6.9", "An optional content configuration has no name", None, None, true);
+        }
+    }
+}
+
+/// The configuration dictionaries of the catalog's `/OCProperties`: the default one and the
+/// others, each with the reference it lives at when it is an indirect object.
+fn optional_content_configs(doc: &Document) -> Vec<(Option<ObjRef>, Dict)> {
+    let cat = catalog(doc);
+    let Some(props) = cat.get(b"OCProperties").map(|o| doc.resolve(o)).and_then(|o| o.as_dict().cloned()) else { return Vec::new() };
+    let mut out = Vec::new();
+    let mut add = |o: &Object| {
+        let at = o.as_ref();
+        if let Some(d) = doc.resolve(o).as_dict() {
+            out.push((at, d.clone()));
+        }
+    };
+    if let Some(d) = props.get(b"D") {
+        add(d);
+    }
+    if let Some(configs) = props.get(b"Configs").map(|c| doc.resolve(c)).and_then(|c| c.as_array().cloned()) {
+        configs.iter().for_each(&mut add);
+    }
+    out
+}
+
+fn config_named(doc: &Document, config: &Dict) -> bool {
+    matches!(config.get(b"Name").map(|n| doc.resolve(n)).as_deref(), Some(Object::String(s)) if !s.bytes.is_empty())
 }
 
 fn check_catalog_actions(doc: &Document, issue: &mut impl FnMut(&'static str, &'static str, Option<String>, Option<usize>, bool)) {
@@ -1181,6 +1218,15 @@ fn check_annotation_appearance(
     page: Option<usize>,
     issue: &mut impl FnMut(&'static str, &'static str, Option<String>, Option<usize>, bool),
 ) {
+    // 6.3.3: the appearance dictionary holds only N (no rollover or down states).
+    if dict
+        .get(b"AP")
+        .map(|appearance| doc.resolve(appearance))
+        .and_then(|appearance| appearance.as_dict().cloned())
+        .is_some_and(|appearance| appearance.iter().any(|(k, _)| k.as_slice() != b"N"))
+    {
+        issue("6.3.3", "A {} annotation's appearance dictionary has entries other than N", Some(name.to_owned()), page, true);
+    }
     let has_appearance = dict
         .get(b"AP")
         .map(|appearance| doc.resolve(appearance))
@@ -1448,9 +1494,83 @@ fn page_annot_refs(doc: &Document) -> std::collections::HashSet<ObjRef> {
     refs
 }
 
+/// Drops the rollover and down appearances, which PDF/A leaves out.
+fn only_normal_appearance(ap: &mut Dict) {
+    let others: Vec<Vec<u8>> = ap.iter().filter(|(k, _)| k.as_slice() != b"N").map(|(k, _)| k.to_vec()).collect();
+    for k in others {
+        ap.remove(&k);
+    }
+}
+
+/// Gives each optional content configuration without a name one (`Default`, then `Configuration n`).
+fn name_optional_content_configs(doc: &mut Document) -> Result<usize, pdfcraft_cos::CosError> {
+    let mut named = 0;
+    for (n, (at, config)) in optional_content_configs(doc).into_iter().enumerate() {
+        if config_named(doc, &config) {
+            continue;
+        }
+        let name = if n == 0 { "Default".to_owned() } else { format!("Configuration {}", n + 1) };
+        let mut nd = config.clone();
+        nd.set(b"Name".to_vec(), PdfString::text(&name));
+        match at {
+            Some(r) => doc.set_existing(r, Object::Dict(nd))?,
+            None => {
+                let cat = catalog(doc);
+                let Some(root) = doc.trailer().get(b"Root").and_then(Object::as_ref) else { continue };
+                let mut cat = cat;
+                let Some(Object::Dict(mut props)) = cat.get(b"OCProperties").map(|o| (*doc.resolve(o)).clone()) else { continue };
+                if n == 0 {
+                    props.set(b"D".to_vec(), Object::Dict(nd));
+                } else if let Some(Object::Array(mut list)) = props.get(b"Configs").map(|o| (*doc.resolve(o)).clone()) {
+                    if let Some(slot) = list.iter_mut().find(|o| matches!(o, Object::Dict(d) if *d == config)) {
+                        *slot = Object::Dict(nd);
+                    }
+                    props.set(b"Configs".to_vec(), Object::Array(list));
+                }
+                cat.set(b"OCProperties".to_vec(), Object::Dict(props));
+                doc.update_dict(root, |c| *c = cat)?;
+            }
+        }
+        named += 1;
+    }
+    Ok(named)
+}
+
+/// Annotations whose `/AP` is an object of its own: the same trim as for a direct one.
+fn trim_indirect_appearances(doc: &mut Document) -> Result<usize, pdfcraft_cos::CosError> {
+    let mut targets = Vec::new();
+    for (_, o) in objects(doc) {
+        let Some(d) = dict_of(&o) else { continue };
+        if d.get(b"Subtype").is_none() || d.get(b"Rect").is_none() {
+            continue;
+        }
+        if let Some(Object::Ref(ap)) = d.get(b"AP")
+            && let Object::Dict(ad) = &*doc.get(*ap)
+            && ad.iter().any(|(k, _)| k.as_slice() != b"N")
+        {
+            targets.push((*ap, ad.clone()));
+        }
+    }
+    let n = targets.len();
+    for (r, mut ad) in targets {
+        only_normal_appearance(&mut ad);
+        doc.set_existing(r, Object::Dict(ad))?;
+    }
+    Ok(n)
+}
+
 fn fix_annot_or_field(doc: &Document, nd: &mut Dict, is_annot: bool, sub: Option<&[u8]>, actions: &mut usize, flags: &mut usize) -> bool {
     let mut changed = strip_actions(doc, nd);
     *actions += changed as usize;
+    // A direct appearance dictionary keeps only N (6.3.3); an indirect one is trimmed by the caller.
+    if let Some(Object::Dict(ap)) = nd.get(b"AP")
+        && ap.iter().any(|(k, _)| k.as_slice() != b"N")
+    {
+        let mut ap = ap.clone();
+        only_normal_appearance(&mut ap);
+        nd.set(b"AP".to_vec(), Object::Dict(ap));
+        changed = true;
+    }
     if is_annot && sub != Some(b"Popup") {
         let f = nd.int(b"F").unwrap_or(0);
         let want = (f | 4) & !(1 | 2 | 32);
@@ -1669,7 +1789,11 @@ pub fn convert_with(doc: &mut Document, level: Level, cmyk: Option<&CmykIntent>)
             actions += 1;
         }
     }
+    let named = name_optional_content_configs(doc)?;
+    let trimmed = trim_indirect_appearances(doc)?;
     for (n, what) in [
+        (named, "named optional content configurations"),
+        (trimmed, "removed rollover and down appearances"),
         (actions, "removed forbidden or additional actions"),
         (flags, "set annotations to print and show"),
         (images, "cleared image interpolation and alternates"),

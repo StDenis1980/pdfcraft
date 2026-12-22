@@ -216,6 +216,14 @@ impl StackDialog for PdfaDialog {
                             &[("level", f.level.label())],
                         ))
                         .show(ui);
+                        Text::new(
+                            tl!(
+                                "These checks cover only part of PDF/A. Use a PDF/A validator before sending the file where conformance is required."
+                            )
+                            .to_string(),
+                        )
+                        .shade(Shade::Muted)
+                        .show(ui);
                     }
                     Some(Ok(v)) => {
                         let findings: Vec<Finding> = v.iter().enumerate().map(|(n, i)| finding(n as u64, i)).collect();
