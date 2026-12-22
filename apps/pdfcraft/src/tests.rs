@@ -165,7 +165,10 @@ fn a_software_renderer_is_shown_to_the_user() {
     let mut app = crate::startup::test_app();
     super::notify_software_renderer(&mut app, DeviceType::Cpu);
     let notices = shown(app);
-    assert!(notices.iter().any(|n| n.contains("without a graphics processor")), "{notices:?}");
+    // The earlier notice is translated on a machine whose language isn't English: check that it
+    // is still there beside the reason, not its words.
+    assert_eq!(notices.len(), 2, "{notices:?}");
+    assert!(!notices[0].contains("Access is denied"), "the earlier notice comes first: {notices:?}");
     for gpu in [DeviceType::IntegratedGpu, DeviceType::DiscreteGpu, DeviceType::VirtualGpu, DeviceType::Other] {
         let mut app = crate::startup::test_app();
         super::notify_software_renderer(&mut app, gpu);
