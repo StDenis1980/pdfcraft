@@ -192,11 +192,12 @@ fn a_failed_update_says_why_at_the_next_start() {
     super::notify_failed_update(&mut app, &paths);
     let notices = shown(app);
     assert!(notices.is_empty(), "{notices:?}");
-    // The file is outside PdfCraft's hands: a long one is cut, not shown whole. Its start and its
+    // The file is outside PdfCraft's hands: a long one is cut, not shown whole (the update library
+    // already stops reading at 4096 bytes, so this one stays under that). Its start and its
     // end stay, and the end of a failed put-back says where the previous files are.
     let long = format!(
         "couldn't replace pdfcraft.exe ({}); couldn't put back pdfcraft.exe (Access is denied). The previous files are in C:\\PdfCraft\\update-recovery-1",
-        "é".repeat(100_000)
+        "é".repeat(1_500)
     );
     std::fs::write(paths.logs().join("self-update-error.txt"), long).unwrap();
     let mut app = crate::startup::test_app();

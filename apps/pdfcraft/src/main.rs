@@ -938,7 +938,7 @@ fn notify_failed_update(app: &mut PdfCraftApp, paths: &craft_update::Paths) {
     // The helper writes one line, but the file sits in the user's folder: a longer one is cut,
     // so a notice can't fill the window and the log line stays a line. Both ends are kept, since
     // an update that couldn't put the previous files back ends by saying where they are.
-    const KEEP: usize = 200;
+    const KEEP: usize = 300;
     if let Some(error) = craft_update::self_update::take_failure(paths) {
         let error = error.trim();
         let count = error.chars().count();
