@@ -405,7 +405,7 @@ impl PdfCraftApp {
                 pdfcraft_engine::EditNotice::Undrawn(t) => crate::content_ui::undrawn_message(t),
                 pdfcraft_engine::EditNotice::BackdropsLeftOff { pages } => crate::marks_ui::backdrops_left_off_message(pages),
                 pdfcraft_engine::EditNotice::SubstitutedFont { font } => crate::i18n::fmt(
-                    tl!("The document's own font does not have every letter you typed, so those words were set in {font} and may look different from the rest."),
+                    tl!("The document's own font does not have every letter you typed, so those words were set in {font} and may look different from the rest. To use another font, edit the paragraph again and pick one in Format text."),
                     &[("font", font)],
                 ),
                 pdfcraft_engine::EditNotice::RedactionElsewhere(e) => crate::redact_ui::still_holding_note(e).unwrap_or_else(|| n.to_string()),

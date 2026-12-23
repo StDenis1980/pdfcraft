@@ -220,6 +220,31 @@ pub(crate) fn source_family(base_font: &str) -> crate::added::Family {
     }
 }
 
+/// The letters of `text` that none of the page's fonts `fonts` (resource names, as a line's
+/// `font`) can show, each once, in order of first appearance: what a replacement would have to
+/// draw in a stand-in face. Spaces and control characters are not counted (a subset without a
+/// space glyph spaces words by positioning). Empty when none of the fonts can be read, because
+/// nothing is then known about what they hold.
+pub fn letters_the_fonts_lack(doc: &Document, page: usize, fonts: &[String], text: &str) -> String {
+    let Ok(p) = page_dict(doc, page) else { return String::new() };
+    let resources = p.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned()).unwrap_or_default();
+    let page_fonts = resources.get(b"Font").map(|f| doc.resolve(f)).and_then(|f| f.as_dict().cloned()).unwrap_or_default();
+    let metrics: Vec<Metrics> = fonts
+        .iter()
+        .filter_map(|name| page_fonts.get(name.as_bytes()).and_then(|f| doc.resolve(f).as_dict().cloned()))
+        .map(|d| Metrics::from_dict(doc, &d))
+        .collect();
+    if metrics.is_empty() {
+        return String::new();
+    }
+    let mut seen = HashSet::new();
+    text.chars()
+        .filter(|c| !c.is_whitespace() && !c.is_control() && !is_variation_selector(*c))
+        .filter(|c| seen.insert(*c))
+        .filter(|c| !metrics.iter().any(|m| m.encode(&c.to_string()).is_some()))
+        .collect()
+}
+
 pub(crate) const MAX_TYPE3_GLYPHS: usize = 240;
 
 /// The generated fonts for one replacement: one per run of at most `max_glyphs` unique characters,
