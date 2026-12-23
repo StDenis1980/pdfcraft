@@ -2653,3 +2653,48 @@ fn a_button_widget_with_one_appearance_stream_gets_a_set_of_states() {
     assert_eq!(state_of(4), (vec![b"Yes".to_vec()], Some(b"Yes".to_vec())));
     assert_eq!(state_of(7), (vec![b"Off".to_vec()], Some(b"Off".to_vec())));
 }
+
+/// 6.2.11.3.2 and 6.2.11.4.2: an embedded CIDFontType2 font with no `/CIDToGIDMap` is reported and
+/// given `/Identity`, whether its dictionary is an object or written inside `/DescendantFonts`; a
+/// `/CIDSet` an embedded program might not agree with is dropped. Fonts that are not embedded, or
+/// not Type 2, are left as they were.
+#[test]
+fn cid_fonts_get_a_glyph_map_and_lose_their_glyph_set() {
+    let program = "<< /Length 0 >>\nstream\n\nendstream";
+    let mut doc = build(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [10 0 R] /Count 1 /MediaBox [0 0 100 100] >>",
+            // 3: a font whose descendant is an object; 4: its descendant; 5: its descriptor.
+            "<< /Type /Font /Subtype /Type0 /BaseFont /A /Encoding /Identity-H /DescendantFonts [4 0 R] >>",
+            "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /A /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 5 0 R >>",
+            "<< /Type /FontDescriptor /FontName /A /Flags 4 /FontFile2 9 0 R /CIDSet 9 0 R >>",
+            // 6: a font whose descendant is written inside the array.
+            "<< /Type /Font /Subtype /Type0 /BaseFont /B /Encoding /Identity-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /B /FontDescriptor 5 0 R >>] >>",
+            // 7: not embedded; 8: Type 0 CID font (CFF).
+            "<< /Type /Font /Subtype /Type0 /BaseFont /C /Encoding /Identity-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /C /FontDescriptor << /Type /FontDescriptor /FontName /C >> >>] >>",
+            "<< /Type /Font /Subtype /Type0 /BaseFont /D /Encoding /Identity-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType0 /BaseFont /D /FontDescriptor 5 0 R >>] >>",
+            program,
+            "<< /Type /Page /Parent 2 0 R /Resources << /Font << /A 3 0 R /B 6 0 R /C 7 0 R /D 8 0 R >> >> >>",
+        ],
+        "",
+    );
+    let wording = "has no CIDToGIDMap entry";
+    let found = verify(&doc, Level::A2b);
+    assert_eq!(found.iter().filter(|i| i.message.contains(wording)).count(), 1, "one message per kind of problem: {found:#?}");
+    assert!(found.iter().filter(|i| i.clause == "6.2.11.3.2").all(|i| i.fixable));
+    let report = convert(&mut doc, Level::A2b).unwrap();
+    assert!(!verify(&doc, Level::A2b).iter().any(|i| i.message.contains(wording)));
+    assert!(report.fixed.iter().any(|f| f.starts_with("2: gave embedded CIDFontType2")), "{:?}", report.fixed);
+    let map_of = |font: &Dict| font.get(b"CIDToGIDMap").and_then(|m| m.as_name().map(<[u8]>::to_vec));
+    let font = |at: u32| doc.get(ObjRef::new(at, 0)).as_dict().unwrap().clone();
+    assert_eq!(map_of(&font(4)), Some(b"Identity".to_vec()));
+    let inner = font(6).get(b"DescendantFonts").and_then(|l| l.as_array().and_then(|l| l.first().cloned())).unwrap();
+    assert_eq!(map_of(inner.as_dict().unwrap()), Some(b"Identity".to_vec()));
+    // Not embedded, or not Type 2: no entry added.
+    for at in [7, 8] {
+        let inner = font(at).get(b"DescendantFonts").and_then(|l| l.as_array().and_then(|l| l.first().cloned())).unwrap();
+        assert_eq!(map_of(inner.as_dict().unwrap()), None, "font {at}");
+    }
+    assert!(font(5).get(b"CIDSet").is_none() && font(5).get(b"FontFile2").is_some(), "the glyph set goes, the program stays");
+}
