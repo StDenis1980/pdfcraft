@@ -1433,6 +1433,8 @@ fn convert_pdfa(
     if let Some(drawn) = pdfcraft_forms::with_field_appearances(doc) {
         *doc = drawn;
     }
+    // A check box or radio button mark in ZapfDingbats is redrawn as a path: no program for that font is at hand.
+    pdfcraft_forms::dingbats_to_paths(doc);
     pdfcraft_fonts::substitute_embed::embed_missing(doc);
     pdfcraft_preflight::convert_with(doc, level, cmyk).map_err(|e| EditError::Invalid(e.to_string()))?;
     Ok(())

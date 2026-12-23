@@ -12,7 +12,8 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Props as _, Show as _};
+use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use craft::ui::dialog::BlockingOverlay;
 use egui::{Color32, ColorImage, RichText, TextureHandle, Ui};
 
 /// The longest feedback text, in characters (the server keeps this much).
@@ -169,7 +170,9 @@ impl Feedback {
     }
 
     /// Each frame: collects the screenshot and shows the dialog while it is open.
-    pub fn show(&mut self, ctx: &egui::Context, lang: &str) {
+    pub fn show(&mut self, ui: &mut Ui, lang: &str) {
+        let ctx = ui.ctx().clone();
+        let ctx = &ctx;
         if std::mem::take(&mut self.requested) {
             self.start(ctx);
         }
@@ -192,12 +195,22 @@ impl Feedback {
         if !self.open {
             return;
         }
-        let modal = egui::Modal::new(egui::Id::unique("tinta.feedback")).show(ctx, |ui| {
-            ui.set_width(480.0);
-            self.contents(ui, lang);
-        });
+        // A framework modal layer without a card: the window below takes no keys or shortcuts while it is up.
         // Escape closes it; a click beside it doesn't, so typed text isn't lost by accident.
-        if modal.should_close() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) && self.status != Status::Sending {
+        let mut open = true;
+        let sending = self.status == Status::Sending;
+        let shown = BlockingOverlay::new(tr(lang, TITLE).to_string())
+            .scrim(true)
+            .card(true)
+            .cursor(craft::behavior::CursorIcon::Default)
+            .cancellable(false)
+            .opened(Bind::bound(&mut open))
+            .show(ui, |ui, _| {
+                ui.set_width(480.0);
+                self.contents(ui, lang);
+            });
+        let _ = shown;
+        if !sending && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.open = false;
         }
     }
@@ -910,7 +923,7 @@ mod tests {
 
     fn frame(ctx: &egui::Context, time: f64, fb: &mut Feedback) {
         let input = egui::RawInput { time: Some(time), ..Default::default() };
-        let mut out = ctx.run_ui(input, |ui| fb.show(&ui.ctx().clone(), "es"));
+        let mut out = ctx.run_ui(input, |ui| fb.show(ui, "es"));
         // A test has no renderer to hand the font and screenshot textures to.
         out.textures_delta.clear();
     }
@@ -1049,7 +1062,7 @@ mod tests {
             ] {
                 let mut fb = Feedback { available: true, open: true, status, email: "bad address".into(), ..Feedback::default() };
                 let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-                    fb.show(&ui.ctx().clone(), lang);
+                    fb.show(ui, lang);
                     let _ = button(ui, &mut fb, lang);
                 });
                 out.textures_delta.clear();
@@ -1099,5 +1112,18 @@ mod tests {
         assert_eq!(tr("ca-valencia", SEND), "Envia");
         assert_eq!(tr("pt-BR", SEND), "Send");
         assert_eq!(tr("UK", TITLE), "Надіслати відгук у Tinta Office");
+    }
+
+    /// The feedback window is a modal layer: keys do not reach the document under it.
+    #[test]
+    fn keys_under_the_feedback_window_do_not_turn_the_page() {
+        use crate::tinta_reports::tests::{page_turning_harness, press_next_page};
+        let mut h = page_turning_harness();
+        let moved = press_next_page(&mut h);
+        assert!(moved > 0, "the key turns the page when nothing is open");
+        h.state_mut().tinta_feedback.available = true;
+        h.state_mut().tinta_feedback.open = true;
+        h.run_steps(3);
+        assert_eq!(press_next_page(&mut h), moved, "a key turned the page under the feedback window");
     }
 }
