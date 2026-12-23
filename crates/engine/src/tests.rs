@@ -18623,3 +18623,28 @@ fn save_as_pdfa_draws_a_field_that_has_no_appearance() {
     let issues = s.get(id).unwrap().pdfa_verify(level).unwrap();
     assert!(!issues.iter().any(|i| i.clause == "6.3.3"), "{issues:?}");
 }
+
+/// A check box mark drawn in ZapfDingbats has no font program to embed (6.2.11.4), so Save as
+/// PDF/A redraws it as a path, whether the file carries the appearance or the viewer draws it.
+#[test]
+fn save_as_pdfa_redraws_checkbox_marks_without_the_dingbats_font() {
+    let own_appearance = "/Type /XObject /Subtype /Form /BBox [0 0 20 20] /Resources << /Font << /ZaDb 7 0 R >> >>";
+    let pdf = pdfcraft_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 8 0 R] /DA (/ZaDb 0 Tf 0 g) /DR << /Font << /ZaDb 7 0 R >> >> >> >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Annots [5 0 R 8 0 R] >>")
+        .stream("", "q Q")
+        .obj("<< /Type /Annot /Subtype /Widget /FT /Btn /T (a) /V /Yes /AS /Yes /Rect [20 100 40 120] /F 4 /P 3 0 R /AP << /N << /Yes 6 0 R >> >> >>")
+        .stream(own_appearance, "q BT /ZaDb 16 Tf 0 g 2 4 Td (4) Tj ET Q")
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>")
+        .obj("<< /Type /Annot /Subtype /Widget /FT /Btn /T (b) /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /CA (4) >> /Rect [60 100 80 120] /F 4 /P 3 0 R >>")
+        .build();
+    let level = pdfcraft_preflight::Level::A2b;
+    let fonts = |s: &Session, id| s.get(id).unwrap().pdfa_verify(level).unwrap().into_iter().filter(|i| i.clause == "6.2.11.4").count();
+    let mut s = Session::new();
+    let id = s.open("f.pdf", None, Arc::new(pdf), None).expect("opens");
+    assert!(fonts(&s, id) > 0, "the dingbats font is not embedded to begin with");
+    s.apply(id, Edit::ConvertPdfA { level, cmyk: None }).unwrap();
+    let left = s.get(id).unwrap().pdfa_verify(level).unwrap();
+    assert!(!left.iter().any(|i| i.clause == "6.2.11.4"), "{left:?}");
+}
