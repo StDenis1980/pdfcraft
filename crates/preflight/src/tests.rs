@@ -2615,3 +2615,41 @@ fn appearance_extras_and_unnamed_optional_content_configurations_are_found_and_f
     let left = verify(&doc, Level::A2b);
     assert!(!left.iter().any(|i| i.clause == "6.3.3" || i.clause == "6.9"), "{left:#?}");
 }
+
+/// 6.3.3: a button widget (check box, radio button, push button) whose normal appearance is one
+/// stream is reported, and converting gives it a set of states naming what it shows now, so it
+/// still draws the same stream. The field type may come from the parent field.
+#[test]
+fn a_button_widget_with_one_appearance_stream_gets_a_set_of_states() {
+    let mut doc = build(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 6 0 R] >> >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+            "<< /Type /Page /Parent 2 0 R /Annots [4 0 R 7 0 R] >>",
+            // A check box with a value and no /AS; a push button below a parent that holds the type.
+            "<< /Type /Annot /Subtype /Widget /FT /Btn /T (box) /V /Yes /Rect [10 10 30 30] /F 4 /AP << /N 8 0 R >> >>",
+            "<< /FT /Btn /Ff 65536 /Kids [7 0 R] >>",
+            "<< /FT /Tx /T (text) /V (x) /Rect [10 50 90 70] /F 4 /Subtype /Widget /AP << /N 8 0 R >> >>",
+            "<< /Type /Annot /Subtype /Widget /Parent 5 0 R /T (push) /Rect [60 10 90 30] /F 4 /AP << /N 8 0 R >> >>",
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length 0 >>\nstream\n\nendstream",
+        ],
+        "",
+    );
+    let wording = "normal appearance is one stream";
+    let found = verify(&doc, Level::A2b);
+    let stream_ones: Vec<_> = found.iter().filter(|i| i.message.contains(wording)).collect();
+    assert_eq!(stream_ones.len(), 1, "one message per kind of problem: {found:#?}");
+    assert!(stream_ones.iter().all(|i| i.clause == "6.3.3" && i.fixable));
+    convert(&mut doc, Level::A2b).unwrap();
+    assert!(!verify(&doc, Level::A2b).iter().any(|i| i.message.contains(wording)));
+    // The check box keeps its stream, under the state its value names, and /AS shows it.
+    let state_of = |at: u32| {
+        let widget = doc.get(ObjRef::new(at, 0));
+        let widget = widget.as_dict().unwrap().clone();
+        let states = widget.get(b"AP").map(|a| doc.resolve(a)).and_then(|a| a.as_dict().and_then(|a| a.get(b"N").cloned())).unwrap();
+        let keys: Vec<Vec<u8>> = doc.resolve(&states).as_dict().unwrap().iter().map(|(k, _)| k.clone()).collect();
+        (keys, widget.name(b"AS").map(<[u8]>::to_vec))
+    };
+    assert_eq!(state_of(4), (vec![b"Yes".to_vec()], Some(b"Yes".to_vec())));
+    assert_eq!(state_of(7), (vec![b"Off".to_vec()], Some(b"Off".to_vec())));
+}

@@ -221,6 +221,7 @@ pub const WORDINGS: &[&str] = &[
     "A {} annotation isn't set to print, or is hidden",
     "A {} annotation has no appearance stream",
     "A {} annotation's appearance dictionary has entries other than N",
+    "A button widget's normal appearance is one stream, not a set of states",
     "An optional content configuration has no name",
     "A {} annotation has additional actions",
     "A form field has additional actions",
@@ -1227,6 +1228,9 @@ fn check_annotation_appearance(
     {
         issue("6.3.3", "A {} annotation's appearance dictionary has entries other than N", Some(name.to_owned()), page, true);
     }
+    if button_appearance_is_a_stream(doc, dict) {
+        issue("6.3.3", "A button widget's normal appearance is one stream, not a set of states", None, page, true);
+    }
     let has_appearance = dict
         .get(b"AP")
         .map(|appearance| doc.resolve(appearance))
@@ -1495,6 +1499,53 @@ fn page_annot_refs(doc: &Document) -> std::collections::HashSet<ObjRef> {
 }
 
 /// Drops the rollover and down appearances, which PDF/A leaves out.
+/// A field entry of `dict`, or the first of its parents that has it (12.7.4.1).
+fn inherited_field_entry(doc: &Document, dict: &Dict, key: &[u8]) -> Option<Object> {
+    let mut current = dict.clone();
+    for _ in 0..32 {
+        if let Some(v) = current.get(key) {
+            return Some((*doc.resolve(v)).clone());
+        }
+        let parent = current.get(b"Parent").map(|p| doc.resolve(p))?;
+        current = parent.as_dict()?.clone();
+    }
+    None
+}
+
+/// 6.3.3: a button widget (check box, radio button or push button) shows its states from an
+/// appearance subdictionary; a widget whose `/N` is one stream is what this finds.
+fn button_appearance_is_a_stream(doc: &Document, dict: &Dict) -> bool {
+    dict.name(b"Subtype") == Some(b"Widget")
+        && inherited_field_entry(doc, dict, b"FT").is_some_and(|ft| ft.as_name() == Some(b"Btn"))
+        && dict
+            .get(b"AP")
+            .map(|ap| doc.resolve(ap))
+            .and_then(|ap| ap.as_dict().and_then(|ap| ap.get(b"N").cloned()))
+            .is_some_and(|n| matches!(&*doc.resolve(&n), Object::Stream(_)))
+}
+
+/// Gives a button widget whose `/N` is one stream a subdictionary of states: the stream under the
+/// state it shows now (`/AS`, else the field value, else `Off`), which `/AS` then names.
+fn wrap_button_appearance(doc: &Document, nd: &mut Dict) -> bool {
+    if !button_appearance_is_a_stream(doc, nd) {
+        return false;
+    }
+    let Some(Object::Dict(mut ap)) = nd.get(b"AP").map(|ap| (*doc.resolve(ap)).clone()) else { return false };
+    let Some(n) = ap.get(b"N").cloned() else { return false };
+    let push_button = inherited_field_entry(doc, nd, b"Ff").and_then(|f| f.as_int()).is_some_and(|f| f & (1 << 16) != 0);
+    let current = nd.get(b"AS").map(|a| doc.resolve(a)).and_then(|a| a.as_name().map(<[u8]>::to_vec)).or_else(|| {
+        let value = inherited_field_entry(doc, nd, b"V")?;
+        value.as_name().filter(|v| !push_button && *v != b"Off").map(<[u8]>::to_vec)
+    });
+    let state = current.unwrap_or_else(|| b"Off".to_vec());
+    let mut states = Dict::new();
+    states.set(state.clone(), n);
+    ap.set(b"N".to_vec(), Object::Dict(states));
+    nd.set(b"AP".to_vec(), Object::Dict(ap));
+    nd.set(b"AS".to_vec(), Object::Name(state));
+    true
+}
+
 fn only_normal_appearance(ap: &mut Dict) {
     let others: Vec<Vec<u8>> = ap.iter().filter(|(k, _)| k.as_slice() != b"N").map(|(k, _)| k.to_vec()).collect();
     for k in others {
@@ -1571,6 +1622,7 @@ fn fix_annot_or_field(doc: &Document, nd: &mut Dict, is_annot: bool, sub: Option
         nd.set(b"AP".to_vec(), Object::Dict(ap));
         changed = true;
     }
+    changed |= wrap_button_appearance(doc, nd);
     if is_annot && sub != Some(b"Popup") {
         let f = nd.int(b"F").unwrap_or(0);
         let want = (f | 4) & !(1 | 2 | 32);
