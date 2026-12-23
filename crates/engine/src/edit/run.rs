@@ -393,6 +393,9 @@ pub(crate) struct EditCtx {
     /// What [`Edit::PrepareText`] prepared, repaired and left grouped, for
     /// [`Session::prepare_text`](crate::Session::prepare_text).
     pub(crate) prepared: Option<pdfcraft_edit::text::forms::Preparation>,
+    /// The face a text edit set words in because the font the text is in doesn't hold their
+    /// letters (`LineEdit::substituted`), for [`EditNotice::SubstitutedFont`](crate::EditNotice).
+    pub(crate) substituted: Option<String>,
     /// What the opening password allows (`None`: no restrictions): an import is checked against
     /// it by what it brought in ([`check_import_permission`]).
     pub(crate) permissions: Option<pdfcraft_cos::Permissions>,
@@ -452,6 +455,7 @@ impl EditCtx {
             redaction_elsewhere: None,
             redaction_identification: pdfcraft_redact::Identification::default(),
             prepared: None,
+            substituted: None,
             permissions: None,
         }
     }
@@ -1091,7 +1095,7 @@ pub(crate) fn run_edit(doc: &mut pdfcraft_cos::Document, edit: &Edit, cx: &mut E
             a11y::move_tag(doc, *object, *anchor, *placement).map_err(|e| EditError::Accessibility(e.to_string()))?;
         }
         Edit::EditTextLine { page, line, text } => {
-            pdfcraft_edit::replace_line(doc, *page, *line, text)?;
+            cx.substituted = pdfcraft_edit::replace_line(doc, *page, *line, text)?.substituted;
         }
         Edit::SetFieldScript { name, event, script } => {
             pdfcraft_forms::set_field_script(doc, name, event, script.as_deref())?;
@@ -1115,7 +1119,7 @@ pub(crate) fn run_edit(doc: &mut pdfcraft_cos::Document, edit: &Edit, cx: &mut E
         Edit::DeleteObjects { page, objects } => crate::object_clip::delete(doc, *page, objects, |doc, edit| run_edit(doc, edit, cx))?,
         Edit::PasteObjects { page, clip, offset } => crate::object_clip::paste(doc, *page, clip, *offset)?,
         Edit::EditTextBlock { page, block, text, style } => {
-            pdfcraft_edit::rewrite_block(doc, *page, *block, Some(text), style)?;
+            cx.substituted = pdfcraft_edit::rewrite_block(doc, *page, *block, Some(text), style)?.substituted;
         }
         Edit::PrepareText { page } => {
             let result = pdfcraft_edit::text::forms::prepare(doc, *page)?;

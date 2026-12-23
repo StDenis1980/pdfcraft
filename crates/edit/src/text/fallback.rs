@@ -59,7 +59,7 @@ pub(super) fn is_type3_fallback(font: &Dict) -> bool {
 fn fallback_names(face: &EmbeddedFace, hebrew: bool) -> (&'static str, &'static str) {
     if hebrew {
         (HEBREW_FONT_NAME, "PCHe")
-    } else if face.family == "Inter" {
+    } else if face.family == "Inter" || face.family.starts_with("Liberation") {
         (LATIN_FONT_NAME, "PCLat")
     } else {
         (JAPANESE_FONT_NAME, "PCJp")
@@ -381,11 +381,24 @@ fn no_hebrew_font() -> EditError {
 /// and the bundled Latin one for anything it lacks; other text takes the Japanese faces, and the
 /// bundled Latin face behind them, which covers the Latin, Greek and Cyrillic letters they lack
 /// (#2593: the Japanese faces have no қ, ғ, ҳ, ә, ө, ү, ұ or һ).
-pub(crate) fn type3_faces(text: &str, family: crate::added::Family, bold: bool) -> Result<(Vec<&'static EmbeddedFace>, bool), EditError> {
+pub(crate) fn type3_faces(
+    text: &str,
+    family: crate::added::Family,
+    bold: bool,
+    italic: bool,
+) -> Result<(Vec<&'static EmbeddedFace>, bool), EditError> {
     let japanese = pdfcraft_fonts::document_japanese_fonts_for_style(family == crate::added::Family::Times, bold);
-    let latin = pdfcraft_fonts::document_latin_fonts(bold);
+    // The face that looks like the text's own (serif, monospace, bold, italic) when the build has
+    // one, then the bundled Inter last.
+    let latin =
+        pdfcraft_fonts::document_latin_fonts_like(family == crate::added::Family::Times, family == crate::added::Family::Courier, bold, italic);
     if !text.chars().any(crate::bidi::is_hebrew) {
-        return Ok((japanese.into_iter().chain(latin).collect(), false));
+        // The Japanese faces have no monospace or italic, so those looks take the matching
+        // Liberation face first; other text keeps the Japanese face that has all its letters
+        // (a Mincho for serif), then Liberation, then Inter, for the letters they lack.
+        let like_first = family == crate::added::Family::Courier || italic;
+        let faces = if like_first { latin.into_iter().chain(japanese).collect() } else { japanese.into_iter().chain(latin).collect() };
+        return Ok((faces, false));
     }
     // Points are drawn on their letter with the font's positioning, which a one-glyph-per-
     // character Type 3 font can't do; refuse rather than print them beside the letter.
@@ -402,9 +415,10 @@ pub(super) fn type3_font(
     text: &str,
     family: crate::added::Family,
     bold: bool,
+    italic: bool,
     max_glyphs: usize,
 ) -> Result<Type3Fallback, EditError> {
-    let (faces, hebrew) = type3_faces(text, family, bold)?;
+    let (faces, hebrew) = type3_faces(text, family, bold, italic)?;
     // Each unique character once, in order of first appearance.
     let mut chars = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -833,5 +847,23 @@ mod tests {
         assert_eq!(runs[1], Type3Run { name: "PCLat".into(), bytes: vec![2], spacing: Some(0.0) }, "the selector draws at spacing zero");
         let runs = type3_encode(&fallback, "\u{FE0F}").expect("a lone selector keeps its empty glyph rather than failing");
         assert_eq!(runs, vec![Type3Run { name: "PCLat".into(), bytes: vec![2], spacing: Some(0.0) }]);
+    }
+
+    /// Replacement letters for a monospaced or italic line come from a face that is monospaced or
+    /// slanted too, not from the upright proportional Japanese faces or Inter (a build without
+    /// craft-fonts' Latin set has only Inter, and the test has nothing to compare).
+    #[test]
+    fn replacement_faces_follow_a_monospaced_or_italic_source() {
+        if pdfcraft_fonts::document_latin_fonts_like(false, true, false, false).first().is_none_or(|f| f.family == "Inter") {
+            eprintln!("skipped: this build has no Liberation faces (craft-fonts latin-manifest.txt missing from CRAFT_FONTS_DIR)");
+            return;
+        }
+        let first = |family, bold, italic| {
+            let (faces, _) = type3_faces("Договір", family, bold, italic).unwrap();
+            faces.first().map(|f| (f.family, f.style))
+        };
+        assert_eq!(first(crate::added::Family::Courier, false, false), Some(("Liberation Mono", "Regular")));
+        assert_eq!(first(crate::added::Family::Helvetica, true, true), Some(("Liberation Sans", "Bold Italic")));
+        assert_eq!(first(crate::added::Family::Times, false, true), Some(("Liberation Serif", "Italic")));
     }
 }

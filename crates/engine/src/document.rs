@@ -111,6 +111,10 @@ pub enum EditNotice {
     /// said the file conforms to PDF/A or PDF/UA: each claim was written back in a packet of its
     /// own, or lost (see [`RedactionIdentification`](crate::RedactionIdentification)).
     RedactionIdentification(pdfcraft_redact::Identification),
+    /// An edit of existing text used letters the text's own font (often a subset holding only the
+    /// letters the document uses) does not have, so those words were set in `font` instead and
+    /// may look different from the rest.
+    SubstitutedFont { font: String },
 }
 
 /// The standards whose identification `id` has as `claim`: "PDF/A", "PDF/UA" or both, joined.
@@ -131,6 +135,10 @@ impl std::fmt::Display for EditNotice {
                     page_runs(pages)
                 )
             }
+            EditNotice::SubstitutedFont { font } => write!(
+                f,
+                "the document's own font does not have every letter you typed, so those words were set in {font} and may look different from the rest"
+            ),
             EditNotice::RedactionElsewhere(e) => elsewhere_text(e, f),
             EditNotice::RedactionIdentification(id) => {
                 use pdfcraft_redact::Claim;

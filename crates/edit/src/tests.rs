@@ -3477,6 +3477,12 @@ fn cyrillic_in_a_serif_line_falls_back_to_a_face_that_has_it() {
     }
 }
 
+/// The faces that draw letters the Japanese faces lack: the Liberation Sans of a build with
+/// craft-fonts' Latin set, else the bundled Inter.
+fn is_latin_fallback(base_font: &str) -> bool {
+    matches!(base_font, "Inter-Regular" | "LiberationSans-Regular")
+}
+
 /// A subset missing spaces must still split source and fallback runs while aligning text.
 #[test]
 fn mixed_source_subset_without_space_keeps_fallback_runs_after_reopen() {
@@ -3492,8 +3498,8 @@ fn mixed_source_subset_without_space_keeps_fallback_runs_after_reopen() {
         let lines = text::text_lines(&doc, 0).unwrap();
         assert!(lines.iter().any(|line| line.text.contains('a') && line.font == "F2"));
         assert!(lines.iter().any(|line| line.text.contains('b') && line.font == "F2"));
-        assert!(lines.iter().any(|line| line.text.contains('қ') && line.base_font == "Inter-Regular"));
-        assert!(lines.iter().any(|line| line.text.contains(' ') && line.base_font == "Inter-Regular"));
+        assert!(lines.iter().any(|line| line.text.contains('қ') && is_latin_fallback(&line.base_font)));
+        assert!(lines.iter().any(|line| line.text.contains(' ') && is_latin_fallback(&line.base_font)));
     }
 }
 
@@ -3507,7 +3513,7 @@ fn uzbek_and_kazakh_cyrillic_use_the_bundled_latin_face() {
             let mut doc = text_page("BT /F2 12 Tf 72 700 Td (ab) Tj ET");
             let edit =
                 if paragraph { text::replace_block(&mut doc, 0, 0, replacement) } else { text::replace_line(&mut doc, 0, 0, replacement) }.unwrap();
-            assert_eq!(edit.substituted.as_deref(), Some("Inter Type3"), "{replacement}: {edit:?}");
+            assert!(matches!(edit.substituted.as_deref(), Some("Inter Type3" | "Liberation Sans Type3")), "{replacement}: {edit:?}");
             let content = String::from_utf8_lossy(&page_content_bytes(&doc, 0)).into_owned();
             assert!(content.contains("/PCLat"), "{replacement}: {content}");
             let reopened = reopen(&doc);
@@ -3522,7 +3528,7 @@ fn uzbek_and_kazakh_cyrillic_use_the_bundled_latin_face() {
             }
             for ch in replacement.chars().filter(|ch| !ch.is_ascii()) {
                 assert!(
-                    lines.iter().any(|line| line.text.contains(ch) && line.base_font == "Inter-Regular"),
+                    lines.iter().any(|line| line.text.contains(ch) && is_latin_fallback(&line.base_font)),
                     "the generated Inter face draws {ch}: {lines:?}"
                 );
             }
