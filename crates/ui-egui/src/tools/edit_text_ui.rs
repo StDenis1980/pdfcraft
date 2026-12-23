@@ -1551,7 +1551,9 @@ fn show_lacking_letters(ui: &mut egui::Ui, doc: &pdfcraft_engine::Document, ed: 
         .order(egui::Order::Foreground)
         .fixed_pos(live.left_bottom() + egui::vec2(0.0, 6.0))
         .show(ui.ctx(), |ui| {
-            ui.label(egui::RichText::new(message).color(warn).size(12.0));
+            let label = ui.label(egui::RichText::new(message).color(warn).size(12.0));
+            // A screen reader announces the hint as it appears and changes, without moving the focus.
+            ui.ctx().accesskit_node_builder(label.id, |node| node.set_live(egui::accesskit::Live::Polite));
         });
 }
 
@@ -1804,6 +1806,31 @@ mod tests {
             assert!(size < 20.0 && rise > 0.0, "smaller than the picked size and raised: {ranges:?}");
             assert!((size - 20.0 * ratios.size).abs() < 1e-9 && (rise - 20.0 * ratios.superscript_rise).abs() < 1e-9, "{ranges:?}");
         }
+    }
+
+    /// Letters the paragraph's fonts lack are named under the open paragraph, in a live region so a
+    /// screen reader announces them; a paragraph whose letters all show has no hint.
+    #[test]
+    fn letters_the_font_lacks_are_named_in_a_live_region() {
+        use egui_kittest::kittest::{NodeT, Queryable};
+        let (app, mut ed) = preview_app();
+        ed.lacking = (ed.text.clone(), "қș".to_string());
+        let mut h = egui_kittest::Harness::builder().with_size(vec2(600.0, 300.0)).build_ui_state(
+            |ui, (app, ed): &mut (crate::PdfCraftApp, LineEditor)| {
+                let doc = app.session.get(app.views[0].id).unwrap();
+                show_lacking_letters(ui, doc, ed, Rect::from_min_size(Pos2::new(20.0, 20.0), vec2(200.0, 20.0)));
+            },
+            (app, ed),
+        );
+        h.run_steps(2);
+        let hint = h.get_by_role(egui::accesskit::Role::Label);
+        assert_eq!(hint.accesskit_node().live(), egui::accesskit::Live::Polite);
+        let said = hint.accesskit_node().value().unwrap_or_default();
+        assert!(said.contains('қ') && said.contains('ș'), "the letters are named: {said}");
+        // Text the fonts can show: nothing is said.
+        h.state_mut().1.lacking = (h.state().1.text.clone(), String::new());
+        h.run_steps(2);
+        assert!(h.query_by_role(egui::accesskit::Role::Label).is_none());
     }
 
     /// Superscript alone rewrites the paragraph, so the rows' own alignments go with it: the
