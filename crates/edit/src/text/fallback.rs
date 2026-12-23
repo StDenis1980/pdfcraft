@@ -855,6 +855,7 @@ mod tests {
     #[test]
     fn replacement_faces_follow_a_monospaced_or_italic_source() {
         if pdfcraft_fonts::document_latin_fonts_like(false, true, false, false).first().is_none_or(|f| f.family == "Inter") {
+            eprintln!("skipped: this build has no Liberation faces (craft-fonts latin-manifest.txt missing from CRAFT_FONTS_DIR)");
             return;
         }
         let first = |family, bold, italic| {
