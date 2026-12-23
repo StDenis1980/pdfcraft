@@ -8896,3 +8896,39 @@ fn properties_alignment_moves_the_text_of_a_kid_widget_with_its_own_alignment() 
     let right = text_x(&doc);
     assert!(right > left + 50.0, "right alignment moves the text to the right of the 100 pt widget: {left} -> {right}");
 }
+
+/// A check mark shown as ZapfDingbats text becomes a filled path inside the box, and the stream no
+/// longer names the font; a stream showing a character the redraw has no shape for keeps its text.
+#[test]
+fn dingbat_marks_become_paths_and_other_characters_stay_text() {
+    let widget = |content: &str| {
+        document(&[
+            "<< /Type /Catalog /Pages 2 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Annots [4 0 R] >>".into(),
+            "<< /Type /Annot /Subtype /Widget /FT /Btn /Rect [10 10 30 30] /P 3 0 R /AP << /N << /Yes 5 0 R >> >> >>".into(),
+            format!(
+                "<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Resources << /Font << /ZaDb 6 0 R >> >> /Length {} >>\nstream\n{content}\nendstream",
+                content.len()
+            ),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>".into(),
+        ])
+    };
+    let stream_of = |doc: &Document| match &*doc.get(pdfcraft_cos::ObjRef::new(5, 0)) {
+        Object::Stream(s) => (String::from_utf8_lossy(&s.decoded_within(1 << 20).unwrap()).into_owned(), s.dict.clone()),
+        other => panic!("{other:?}"),
+    };
+    let mut doc = widget("q BT /ZaDb 16 Tf 0 g 2 4 Td (4) Tj ET Q");
+    assert_eq!(crate::dingbats_to_paths(&mut doc), 1);
+    let (content, dict) = stream_of(&doc);
+    assert!(content.contains("\nf\n") && !content.contains("Tj") && !content.contains("ZaDb"), "{content}");
+    let fonts = dict.get(b"Resources").and_then(|r| r.as_dict()).and_then(|r| r.get(b"Font"));
+    assert!(fonts.is_none(), "the font is dropped from the resources: {fonts:?}");
+    // Every point of the mark lies inside the 20 pt box, at the size and position the text had.
+    let numbers: Vec<f64> = content.split_whitespace().filter_map(|t| t.parse().ok()).collect();
+    assert!(!numbers.is_empty() && numbers.iter().all(|v| (0.0..=20.0).contains(v)), "{numbers:?}");
+    // A character with no shape here is left as text, and the font stays.
+    let mut doc = widget("BT /ZaDb 16 Tf 2 4 Td (a) Tj ET");
+    assert_eq!(crate::dingbats_to_paths(&mut doc), 0);
+    assert!(stream_of(&doc).0.contains("Tj"));
+}
