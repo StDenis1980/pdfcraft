@@ -19345,3 +19345,17 @@ fn letters_the_fonts_lack_names_what_a_subset_cannot_show() {
     // Helvetica (F1) shows c, not қ: a letter either font shows is not lacking.
     assert_eq!(lacking(&["F2", "F1"], "abcқ"), "қ");
 }
+
+/// Text drawn backwards (a negative font size) starts at its right edge, which here sits where a
+/// right-aligned row's would: growing it must not take that for a margin it was aligned to and
+/// carry the row off the page (pdf.js issue14415 on a page turned 180 degrees).
+#[test]
+fn backwards_text_at_the_right_margin_grows_from_where_it_starts() {
+    let mut doc = text_page("BT /F1 -12 Tf 1 0 0 1 564 700 Tm (Signatures) Tj ET");
+    let before = text::text_blocks(&doc, 0).unwrap()[0].rect;
+    text::replace_block(&mut doc, 0, 0, "Signatures and more words").unwrap();
+    let after = text::text_blocks(&reopen(&doc), 0).unwrap()[0].rect;
+    assert!(after[0] >= 0.0 && after[2] <= 600.0, "still on the page: {after:?}");
+    assert!((after[2] - before[2]).abs() < 1.0 || (after[0] - before[0]).abs() < 1.0, "an edge stays: {before:?} -> {after:?}");
+    assert!(after[2] - after[0] > before[2] - before[0], "the longer text is wider");
+}
