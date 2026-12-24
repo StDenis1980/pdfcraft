@@ -222,6 +222,7 @@ pub const WORDINGS: &[&str] = &[
     "A {} annotation has no appearance stream",
     "A {} annotation's appearance dictionary has entries other than N",
     "A button widget's normal appearance is one stream, not a set of states",
+    "An embedded CIDFontType2 font has no CIDToGIDMap entry",
     "An optional content configuration has no name",
     "A {} annotation has additional actions",
     "A form field has additional actions",
@@ -1311,6 +1312,14 @@ fn check_font(doc: &Document, d: &Dict, issue: &mut impl FnMut(&'static str, &'s
         .map(|fd| doc.resolve(&fd))
         .and_then(|fd| fd.as_dict().cloned())
         .is_some_and(|fd| fd.get(b"FontFile").is_some() || fd.get(b"FontFile2").is_some() || fd.get(b"FontFile3").is_some());
+    // 6.2.11.3.2: an embedded CIDFontType2 font names how its CIDs map to glyphs.
+    if sub == Some(b"Type0")
+        && embedded
+        && let Some(descendant) = descendant_font(doc, d)
+        && lacks_cid_to_gid_map(doc, &descendant)
+    {
+        issue("6.2.11.3.2", "An embedded CIDFontType2 font has no CIDToGIDMap entry", None, None, true);
+    }
     if !embedded {
         // A font the document doesn't name gets a sentence of its own, rather than the word for
         // "a font" put where a name goes, which read badly even in English.
@@ -1319,6 +1328,66 @@ fn check_font(doc: &Document, d: &Dict, issue: &mut impl FnMut(&'static str, &'s
             None => issue("6.2.11.4", "A font isn't embedded", None, None, false),
         }
     }
+}
+
+/// The first descendant font of a Type 0 font.
+fn descendant_font(doc: &Document, type0: &Dict) -> Option<Dict> {
+    let list = type0.get(b"DescendantFonts").map(|x| doc.resolve(x))?;
+    let first = list.as_array()?.first().cloned()?;
+    doc.resolve(&first).as_dict().cloned()
+}
+
+/// Whether `font` is a CIDFontType2 font with an embedded program and no `/CIDToGIDMap`.
+fn lacks_cid_to_gid_map(doc: &Document, font: &Dict) -> bool {
+    font.name(b"Subtype") == Some(b"CIDFontType2")
+        && font.get(b"CIDToGIDMap").is_none()
+        && font.get(b"FontDescriptor").map(|fd| doc.resolve(fd)).and_then(|fd| fd.as_dict().map(|fd| fd.get(b"FontFile2").is_some())).unwrap_or(false)
+}
+
+/// Fixes the entries of CID fonts that a validator reads against the font program: a CIDFontType2
+/// font that names no `/CIDToGIDMap` gets `/Identity` (what a missing entry means, 9.7.4.2), and a
+/// `/CIDSet` is dropped, which is optional and must be exact if present (6.2.11.4.2) and which
+/// nothing here recomputes. Returns how many of each.
+fn fix_cid_font_entries(doc: &mut Document) -> Result<(usize, usize), pdfcraft_cos::CosError> {
+    let (mut maps, mut sets) = (0, 0);
+    for (r, o) in objects(doc) {
+        let Some(d) = dict_of(&o) else { continue };
+        if lacks_cid_to_gid_map(doc, d) {
+            let mut nd = d.clone();
+            nd.set(b"CIDToGIDMap".to_vec(), Object::name("Identity"));
+            doc.set_existing(r, Object::Dict(nd))?;
+            maps += 1;
+        } else if d.name(b"Subtype") == Some(b"Type0")
+            && let Some(Object::Array(list)) = d.get(b"DescendantFonts")
+            && list.iter().any(|f| matches!(f, Object::Dict(fd) if lacks_cid_to_gid_map(doc, fd)))
+        {
+            // A descendant written inside the array, not as an object of its own.
+            let list: Vec<Object> = list
+                .iter()
+                .map(|f| match f {
+                    Object::Dict(fd) if lacks_cid_to_gid_map(doc, fd) => {
+                        let mut fd = fd.clone();
+                        fd.set(b"CIDToGIDMap".to_vec(), Object::name("Identity"));
+                        maps += 1;
+                        Object::Dict(fd)
+                    }
+                    other => other.clone(),
+                })
+                .collect();
+            let mut nd = d.clone();
+            nd.set(b"DescendantFonts".to_vec(), Object::Array(list));
+            doc.set_existing(r, Object::Dict(nd))?;
+        } else if d.name(b"Type") == Some(b"FontDescriptor")
+            && d.get(b"CIDSet").is_some()
+            && (d.get(b"FontFile2").is_some() || d.get(b"FontFile3").is_some())
+        {
+            let mut nd = d.clone();
+            nd.remove(b"CIDSet");
+            doc.set_existing(r, Object::Dict(nd))?;
+            sets += 1;
+        }
+    }
+    Ok((maps, sets))
 }
 
 fn info(doc: &Document, key: &str) -> Option<String> {
@@ -1841,10 +1910,13 @@ pub fn convert_with(doc: &mut Document, level: Level, cmyk: Option<&CmykIntent>)
             actions += 1;
         }
     }
+    let (cid_maps, cid_sets) = fix_cid_font_entries(doc)?;
     let named = name_optional_content_configs(doc)?;
     let trimmed = trim_indirect_appearances(doc)?;
     for (n, what) in [
         (named, "named optional content configurations"),
+        (cid_maps, "gave embedded CIDFontType2 fonts a CIDToGIDMap"),
+        (cid_sets, "removed CIDSet entries from embedded fonts"),
         (trimmed, "removed rollover and down appearances"),
         (actions, "removed forbidden or additional actions"),
         (flags, "set annotations to print and show"),
