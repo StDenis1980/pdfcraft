@@ -1536,8 +1536,11 @@ fn show_lacking_letters(ui: &mut egui::Ui, doc: &pdfcraft_engine::Document, ed: 
         };
         ed.lacking = (ed.text.clone(), doc.letters_the_text_lacks(ed.page, &fonts, &ed.text));
     }
+    // A font picked in Format text replaces the paragraph's own: the stand-in is then the person's
+    // choice, and the letters the old font lacked are not news.
+    let font_picked = ed.font_resource.is_some() || ed.look.family != ed.look0.family || ed.family_chosen;
     let letters = &ed.lacking.1;
-    if letters.is_empty() {
+    if letters.is_empty() || font_picked {
         return;
     }
     let shown: Vec<String> = letters.chars().take(12).map(String::from).collect();
@@ -1546,15 +1549,27 @@ fn show_lacking_letters(ui: &mut egui::Ui, doc: &pdfcraft_engine::Document, ed: 
         tl!("The document's font does not have {letters}{more}. They will be set in a similar font, which may look a little different."),
         &[("letters", &shown.join(" ")), ("more", more)],
     );
-    let warn = ui.visuals().warn_fg_color;
+    // On the theme's own panel colour, so the text reads (4.5:1) on a light page and a dark one.
+    let fill = ui.visuals().window_fill();
+    let warn = readable_text(ui.visuals().warn_fg_color, fill, ui.visuals().strong_text_color());
     egui::Area::new(ui.make_persistent_id(("paragraph-lacking-letters", ed.page, ed.block)))
         .order(egui::Order::Foreground)
         .fixed_pos(live.left_bottom() + egui::vec2(0.0, 6.0))
         .show(ui.ctx(), |ui| {
-            let label = ui.label(egui::RichText::new(message).color(warn).size(12.0));
+            let label = egui::Frame::NONE
+                .fill(fill)
+                .inner_margin(egui::Margin::symmetric(6, 3))
+                .corner_radius(4)
+                .show(ui, |ui| ui.label(egui::RichText::new(message).color(warn).size(12.0)))
+                .inner;
             // A screen reader announces the hint as it appears and changes, without moving the focus.
             ui.ctx().accesskit_node_builder(label.id, |node| node.set_live(egui::accesskit::Live::Polite));
         });
+}
+
+/// `color` moved towards `text` until it reads on `background` at 4.5:1 (WCAG 2, small text).
+fn readable_text(color: egui::Color32, background: egui::Color32, text: egui::Color32) -> egui::Color32 {
+    (0..=8).map(|step| color.lerp_to_gamma(text, step as f32 / 8.0)).find(|c| layout::contrast(*c, background) >= 4.5).unwrap_or(text)
 }
 
 /// Close the paragraph and keep its draft available for restoration if applying the edit fails.
@@ -1831,6 +1846,23 @@ mod tests {
         h.state_mut().1.lacking = (h.state().1.text.clone(), String::new());
         h.run_steps(2);
         assert!(h.query_by_role(egui::accesskit::Role::Label).is_none());
+        // A font picked in Format text is the person's choice of stand-in: the hint goes.
+        h.state_mut().1.lacking = (h.state().1.text.clone(), "қ".to_string());
+        h.run_steps(2);
+        assert!(h.query_by_role(egui::accesskit::Role::Label).is_some());
+        h.state_mut().1.family_chosen = true;
+        h.run_steps(2);
+        assert!(h.query_by_role(egui::accesskit::Role::Label).is_none());
+    }
+
+    /// The warning reads on a light fill and on a dark one, whatever the theme's warning colour is.
+    #[test]
+    fn the_missing_letters_warning_reads_in_both_themes() {
+        for visuals in [egui::Visuals::light(), egui::Visuals::dark()] {
+            let fill = visuals.window_fill();
+            let text = readable_text(visuals.warn_fg_color, fill, visuals.strong_text_color());
+            assert!(layout::contrast(text, fill) >= 4.5, "{text:?} on {fill:?}");
+        }
     }
 
     /// Superscript alone rewrites the paragraph, so the rows' own alignments go with it: the
