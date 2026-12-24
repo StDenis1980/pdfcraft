@@ -23,9 +23,41 @@ pub struct LineEdit {
 
 /// Replace the text of line `line` (an index into [`text_lines`]) on `page` with `text`.
 pub fn replace_line(doc: &mut Document, page: usize, line: usize, text: &str) -> Result<LineEdit, EditError> {
-    let edit = replace_line_with_limit(doc, page, line, text, MAX_TYPE3_GLYPHS)?;
-    drop_unused_fallback_fonts(doc, page);
-    Ok(edit)
+    keeping_text_on_page(doc, page, |doc| {
+        let edit = replace_line_with_limit(doc, page, line, text, MAX_TYPE3_GLYPHS)?;
+        drop_unused_fallback_fonts(doc, page);
+        Ok(edit)
+    })
+}
+
+/// How many text blocks of `page` lie wholly outside its crop box.
+fn blocks_off_the_page(doc: &Document, page: usize) -> usize {
+    let Ok(blocks) = crate::text_blocks(doc, page) else { return 0 };
+    let Some(p) = pdfcraft_model::pages(doc).into_iter().nth(page) else { return 0 };
+    let crop = p.crop(doc);
+    blocks
+        .iter()
+        .filter(|b| {
+            b.rect.iter().all(|v| v.is_finite()) && (b.rect[2] < crop[0] || b.rect[0] > crop[2] || b.rect[3] < crop[1] || b.rect[1] > crop[3])
+        })
+        .count()
+}
+
+/// Runs `edit`, and refuses it (leaving the document as it was) when it leaves text wholly off
+/// a page that had none. Text drawn in a way the rewrite does not follow (a matrix
+/// changed inside a text object, a vertical font, a scale it cannot undo) comes out somewhere
+/// else, and a paragraph the person can no longer see or reach is worse than an edit refused.
+fn keeping_text_on_page<T>(doc: &mut Document, page: usize, edit: impl FnOnce(&mut Document) -> Result<T, EditError>) -> Result<T, EditError> {
+    let (before, backup) = (blocks_off_the_page(doc, page), doc.clone());
+    let done = edit(doc)?;
+    // A page that already had text off it (an unusual crop, text parked outside) is no evidence either way.
+    if before == 0 && blocks_off_the_page(doc, page) > 0 {
+        *doc = backup;
+        return Err(EditError::Invalid(
+            "this text is drawn in a way PdfCraft cannot yet keep in place when it is edited: the paragraph would end up off the page, so nothing was changed".into(),
+        ));
+    }
+    Ok(done)
 }
 
 /// Refuses a rewrite that would remove text drawn as a clipping path (`4 Tr` to `7 Tr`). Such
@@ -309,9 +341,11 @@ fn on_same_baseline(line: &TextLine, target: &TextLine) -> bool {
 
 /// Rewrite paragraph `block` with new text (or its own) and formatting, rewrapped to its width.
 pub fn rewrite_block(doc: &mut Document, page: usize, block: usize, text: Option<&str>, style: &BlockStyle) -> Result<LineEdit, EditError> {
-    let edit = rewrite_block_with_limit(doc, page, block, text, style, MAX_TYPE3_GLYPHS)?;
-    drop_unused_fallback_fonts(doc, page);
-    Ok(edit)
+    keeping_text_on_page(doc, page, |doc| {
+        let edit = rewrite_block_with_limit(doc, page, block, text, style, MAX_TYPE3_GLYPHS)?;
+        drop_unused_fallback_fonts(doc, page);
+        Ok(edit)
+    })
 }
 
 /// [`rewrite_block`] with the most unique characters one generated font may hold (tests lower it).

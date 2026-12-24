@@ -19359,3 +19359,20 @@ fn backwards_text_at_the_right_margin_grows_from_where_it_starts() {
     assert!((after[2] - before[2]).abs() < 1.0 || (after[0] - before[0]).abs() < 1.0, "an edge stays: {before:?} -> {after:?}");
     assert!(after[2] - after[0] > before[2] - before[0], "the longer text is wider");
 }
+
+/// A rewrite that would leave the paragraph wholly off a page that had no text off it is refused
+/// and changes nothing (pdf.js issue6605: a `cm` inside the text object, text far below its origin).
+#[test]
+fn an_edit_that_would_leave_the_text_off_the_page_is_refused() {
+    let mut doc = text_page("BT 1 0 0 1 7.2 784.8 cm /F1 58 Tf 1 0 0 1 64.56 -591.12 Tm (Please be sure to pay on time) Tj ET");
+    let before = text::text_blocks(&doc, 0).unwrap()[0].rect;
+    let result = text::replace_block(&mut doc, 0, 0, "Please be sure to pay on time, thank you");
+    let after = text::text_blocks(&doc, 0).unwrap()[0].rect;
+    match result {
+        Err(_) => assert_eq!(before, after, "a refused edit leaves the page as it was"),
+        Ok(_) => assert!(
+            after[3] >= 0.0 && after[1] <= 800.0 && after[2] >= 0.0 && after[0] <= 600.0,
+            "an edit that goes through keeps the text on the page: {after:?}"
+        ),
+    }
+}
