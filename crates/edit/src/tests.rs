@@ -19369,7 +19369,10 @@ fn an_edit_that_would_leave_the_text_off_the_page_is_refused() {
     let result = text::replace_block(&mut doc, 0, 0, "Please be sure to pay on time, thank you");
     let after = text::text_blocks(&doc, 0).unwrap()[0].rect;
     match result {
-        Err(_) => assert_eq!(before, after, "a refused edit leaves the page as it was"),
+        Err(e) => {
+            assert_eq!(before, after, "a refused edit leaves the page as it was");
+            assert_eq!(e.to_string(), text::TEXT_OFF_PAGE, "the window keys its translated text on this message");
+        }
         Ok(_) => assert!(
             after[3] >= 0.0 && after[1] <= 800.0 && after[2] >= 0.0 && after[0] <= 600.0,
             "an edit that goes through keeps the text on the page: {after:?}"

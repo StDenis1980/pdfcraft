@@ -389,7 +389,13 @@ impl PdfCraftApp {
                         view.session.pending_text_open = None;
                     }
                 }
-                let message = if matches!(edit, Edit::MoveObjects { .. }) { crate::object_ui::move_error(&e) } else { e.to_string() };
+                let message = if matches!(edit, Edit::MoveObjects { .. }) {
+                    crate::object_ui::move_error(&e)
+                } else if e.to_string() == pdfcraft_engine::TEXT_OFF_PAGE {
+                    tl!("This text is drawn in a way that can't yet be kept in place when it is edited: the paragraph would end up off the page, so nothing was changed.").into()
+                } else {
+                    e.to_string()
+                };
                 let text = crate::i18n::fmt(tl!("{label} failed: {e}"), &[("label", &crate::i18n::edit_label(&label)), ("e", &message)]);
                 self.last_edit_refusal = Some(text.clone());
                 self.notify(text);

@@ -30,6 +30,11 @@ pub fn replace_line(doc: &mut Document, page: usize, line: usize, text: &str) ->
     })
 }
 
+/// Why an edit that would leave its paragraph off the page is refused (the window shows it translated,
+/// keyed by this text).
+pub const TEXT_OFF_PAGE: &str =
+    "this text is drawn in a way that can't yet be kept in place when it is edited: the paragraph would end up off the page, so nothing was changed";
+
 /// How many text blocks of `page` lie wholly outside its crop box.
 fn blocks_off_the_page(doc: &Document, page: usize) -> usize {
     let Ok(blocks) = crate::text_blocks(doc, page) else { return 0 };
@@ -53,9 +58,7 @@ fn keeping_text_on_page<T>(doc: &mut Document, page: usize, edit: impl FnOnce(&m
     // A page that already had text off it (an unusual crop, text parked outside) is no evidence either way.
     if before == 0 && blocks_off_the_page(doc, page) > 0 {
         *doc = backup;
-        return Err(EditError::Invalid(
-            "this text is drawn in a way PdfCraft cannot yet keep in place when it is edited: the paragraph would end up off the page, so nothing was changed".into(),
-        ));
+        return Err(EditError::Invalid(TEXT_OFF_PAGE.into()));
     }
     Ok(done)
 }
