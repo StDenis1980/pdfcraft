@@ -514,6 +514,15 @@ impl Document {
         self.editor.as_ref().and_then(|e| pdfcraft_edit::text_lines(&e.cos, page).ok()).unwrap_or_default()
     }
 
+    /// Edit a PDF ▸ Edit text: the letters of `text` that none of `fonts` (the resource names of
+    /// a paragraph's lines' fonts on `page`) can show, so that typing them would set them in a
+    /// stand-in face. Empty when all can be shown, or when the fonts can't be read.
+    pub fn letters_the_text_lacks(&self, page: usize, fonts: &[String], text: &str) -> String {
+        let Some(e) = self.editor.as_ref() else { return String::new() };
+        crate::doc_state::guard_logged("reading a paragraph's fonts", || pdfcraft_edit::letters_the_fonts_lack(&e.cos, page, fonts, text))
+            .unwrap_or_default()
+    }
+
     /// Advances when an XFA script removes an instance and may reassign SOM paths.
     pub fn xfa_removal_epoch(&self) -> u64 {
         self.xfa_removal_epoch

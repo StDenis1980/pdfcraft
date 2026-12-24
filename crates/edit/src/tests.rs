@@ -19328,3 +19328,20 @@ fn census_retains_images_drawn_by_tiling_patterns_with_indirect_types() {
     set_image_content(&mut doc, 0, &[b"q 200 0 0 100 100 100 cm /Im0 Do Q /Pattern cs /P scn 0 0 10 10 re f"]);
     assert!(payload_after_delete(&mut doc, PRIVATE), "an indirect pattern type still draws its image");
 }
+
+/// The letters a paragraph's fonts lack are what typing would set in a stand-in face: here the
+/// subset `F2` holds only `a` and `b`, so `c`, `қ` and `ș` are named once each, spaces and the
+/// letters it has are not, and an unreadable font names nothing.
+#[test]
+fn letters_the_fonts_lack_names_what_a_subset_cannot_show() {
+    let doc = text_page("BT /F2 10 Tf 72 600 Td (ab) Tj ET");
+    let lacking = |fonts: &[&str], text: &str| {
+        let fonts: Vec<String> = fonts.iter().map(|f| (*f).to_string()).collect();
+        text::letters_the_fonts_lack(&doc, 0, &fonts, text)
+    };
+    assert_eq!(lacking(&["F2"], "ab ba cabқ ș c"), "cқș");
+    assert_eq!(lacking(&["F2"], "ab ba"), "");
+    assert_eq!(lacking(&["Nope"], "қ"), "");
+    // Helvetica (F1) shows c, not қ: a letter either font shows is not lacking.
+    assert_eq!(lacking(&["F2", "F1"], "abcқ"), "қ");
+}

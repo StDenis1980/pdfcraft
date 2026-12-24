@@ -323,6 +323,9 @@ pub struct LineEditor {
     rise: Vec<pdfcraft_engine::RangeStyle>,
     /// The box's own Undo and Redo, which starts from the text the page has.
     pub(crate) history: TypingHistory,
+    /// The letters of `text` the paragraph's fonts can't show, for the text they were worked out
+    /// for (so it is read again only when the text changes).
+    lacking: (String, String),
 }
 
 /// Two editors are equal when they hold the same paragraph in the same state: the history is a
@@ -1025,6 +1028,7 @@ fn open_editor(session: &mut PageSession, doc: &pdfcraft_engine::Document, page:
         extras: Extras::default(),
         extras0: Extras::default(),
         rise: Vec::new(),
+        lacking: (String::new(), String::new()),
     });
 }
 
@@ -1498,6 +1502,7 @@ fn editor_session(
         (output, host.galley())
     };
     ed.follow_selection(selection_before, selection);
+    show_lacking_letters(ui, doc, ed, live);
     if ed.has_changes() {
         ParagraphText::new(origin, Arc::clone(&galley), text_color).show_at(ui, page_clip);
     }
@@ -1514,6 +1519,42 @@ fn editor_session(
         }
         Some(_) => take_paragraph_edit(session),
     }
+}
+
+/// Under the open paragraph: the letters typed that the paragraph's own fonts don't have, which the
+/// edit will set in a similar font instead (said again, with the font's name, once applied).
+fn show_lacking_letters(ui: &mut egui::Ui, doc: &pdfcraft_engine::Document, ed: &mut LineEditor, live: Rect) {
+    if ed.lacking.0 != ed.text {
+        let fonts: Vec<String> = match &ed.source {
+            Some((_, lines)) => {
+                let mut f: Vec<String> = lines.iter().map(|l| l.font.clone()).collect();
+                f.sort();
+                f.dedup();
+                f
+            }
+            None => Vec::new(),
+        };
+        ed.lacking = (ed.text.clone(), doc.letters_the_text_lacks(ed.page, &fonts, &ed.text));
+    }
+    let letters = &ed.lacking.1;
+    if letters.is_empty() {
+        return;
+    }
+    let shown: Vec<String> = letters.chars().take(12).map(String::from).collect();
+    let more = if letters.chars().count() > 12 { "…" } else { "" };
+    let message = crate::i18n::fmt(
+        tl!("The document's font does not have {letters}{more}. They will be set in a similar font, which may look a little different."),
+        &[("letters", &shown.join(" ")), ("more", more)],
+    );
+    let warn = ui.visuals().warn_fg_color;
+    egui::Area::new(ui.make_persistent_id(("paragraph-lacking-letters", ed.page, ed.block)))
+        .order(egui::Order::Foreground)
+        .fixed_pos(live.left_bottom() + egui::vec2(0.0, 6.0))
+        .show(ui.ctx(), |ui| {
+            let label = ui.label(egui::RichText::new(message).color(warn).size(12.0));
+            // A screen reader announces the hint as it appears and changes, without moving the focus.
+            ui.ctx().accesskit_node_builder(label.id, |node| node.set_live(egui::accesskit::Live::Polite));
+        });
 }
 
 /// Close the paragraph and keep its draft available for restoration if applying the edit fails.
@@ -1740,6 +1781,7 @@ mod tests {
             extras: Extras::default(),
             extras0: Extras::default(),
             rise: Vec::new(),
+            lacking: (String::new(), String::new()),
             history: TypingHistory::new(Typed::of(block.text.clone(), None, vec![None, None])),
         };
         (app, ed)
@@ -1764,6 +1806,31 @@ mod tests {
             assert!(size < 20.0 && rise > 0.0, "smaller than the picked size and raised: {ranges:?}");
             assert!((size - 20.0 * ratios.size).abs() < 1e-9 && (rise - 20.0 * ratios.superscript_rise).abs() < 1e-9, "{ranges:?}");
         }
+    }
+
+    /// Letters the paragraph's fonts lack are named under the open paragraph, in a live region so a
+    /// screen reader announces them; a paragraph whose letters all show has no hint.
+    #[test]
+    fn letters_the_font_lacks_are_named_in_a_live_region() {
+        use egui_kittest::kittest::{NodeT, Queryable};
+        let (app, mut ed) = preview_app();
+        ed.lacking = (ed.text.clone(), "қș".to_string());
+        let mut h = egui_kittest::Harness::builder().with_size(vec2(600.0, 300.0)).build_ui_state(
+            |ui, (app, ed): &mut (crate::PdfCraftApp, LineEditor)| {
+                let doc = app.session.get(app.views[0].id).unwrap();
+                show_lacking_letters(ui, doc, ed, Rect::from_min_size(Pos2::new(20.0, 20.0), vec2(200.0, 20.0)));
+            },
+            (app, ed),
+        );
+        h.run_steps(2);
+        let hint = h.get_by_role(egui::accesskit::Role::Label);
+        assert_eq!(hint.accesskit_node().live(), egui::accesskit::Live::Polite);
+        let said = hint.accesskit_node().value().unwrap_or_default();
+        assert!(said.contains('қ') && said.contains('ș'), "the letters are named: {said}");
+        // Text the fonts can show: nothing is said.
+        h.state_mut().1.lacking = (h.state().1.text.clone(), String::new());
+        h.run_steps(2);
+        assert!(h.query_by_role(egui::accesskit::Role::Label).is_none());
     }
 
     /// Superscript alone rewrites the paragraph, so the rows' own alignments go with it: the
@@ -2206,6 +2273,7 @@ mod tests {
             extras: Extras { line_spacing: 1.33, underline: true, ..Default::default() },
             extras0: Extras::default(),
             rise: Vec::new(),
+            lacking: (String::new(), String::new()),
             history: TypingHistory::new(Typed::of("Paragraph text".into(), None, Vec::new())),
         };
         let style = ed.style();
