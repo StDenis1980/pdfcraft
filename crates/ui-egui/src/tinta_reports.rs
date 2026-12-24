@@ -133,11 +133,15 @@ pub(crate) fn first_start(app: &mut PdfCraftApp, ui: &mut Ui) {
             ui.label(RichText::new(tl!(RIGHTS)).small().weak());
             ui.add_space(12.0);
             ui.horizontal(|ui| {
+                // The answer is written at once: the preferences are otherwise saved every half minute and
+                // on exit, so an answer given just before a crash was lost and the question came back.
                 if ui.button(tl!(YES)).clicked() {
                     app.tinta_reports.consent = Some(true);
+                    app.save_settings();
                 }
                 if ui.button(tl!(NO)).clicked() {
                     app.tinta_reports.consent = Some(false);
+                    app.save_settings();
                 }
             });
         });
@@ -149,6 +153,7 @@ pub(crate) fn preferences_section(ui: &mut Ui, app: &mut PdfCraftApp) {
     let mut on = app.tinta_reports.consent == Some(true);
     if Checkbox::new(Bind::bound(&mut on)).label(tl!(CHECKBOX)).show(ui).events.committed().is_some() {
         app.tinta_reports.consent = Some(on);
+        app.save_settings();
     }
     ui.label(RichText::new(tl!(WHAT)).small().weak());
     ui.label(RichText::new(tl!(RIGHTS)).small().weak());
@@ -284,6 +289,32 @@ pub(crate) mod tests {
         assert!(h.query_by_label(TITLE).is_none());
         let h = harness(PdfCraftApp::for_unit_tests(), false);
         assert!(h.query_by_label(TITLE).is_none());
+    }
+
+    /// The answer reaches the settings file as soon as it is given, not at the next autosave, so a
+    /// crash or a killed process right after "No" does not bring the question back.
+    #[test]
+    fn the_answer_is_written_to_the_settings_file_at_once() {
+        let dir = std::env::temp_dir().join(format!("pdfcraft-report-answer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut app = PdfCraftApp::for_unit_tests();
+        app.tinta_hooks = Some(hooks());
+        let options = craft::settings::OpenOptions::new(craft::settings::Location::Dir(dir.clone()));
+        app.attach_settings(crate::app::settings::Store::open_with(options).0);
+        let mut h = harness(app, false);
+        let on_disk = || {
+            std::fs::read_dir(&dir)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter_map(|e| std::fs::read_to_string(e.path()).ok())
+                .any(|text| text.contains("\"consent\":false") || text.contains("\"consent\": false") || text.contains("consent&quot;:false"))
+        };
+        assert!(!on_disk(), "nothing answered yet");
+        h.get_by_label(NO).click();
+        h.run_steps(2);
+        assert!(on_disk(), "the refusal is in the settings file");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
