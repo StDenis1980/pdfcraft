@@ -1095,7 +1095,7 @@ pub(crate) fn run_edit(doc: &mut pdfcraft_cos::Document, edit: &Edit, cx: &mut E
             a11y::move_tag(doc, *object, *anchor, *placement).map_err(|e| EditError::Accessibility(e.to_string()))?;
         }
         Edit::EditTextLine { page, line, text } => {
-            cx.substituted = pdfcraft_edit::replace_line(doc, *page, *line, text)?.substituted;
+            cx.substituted = with_ligatures_spelled_out(text, |text| pdfcraft_edit::replace_line(doc, *page, *line, text))?.substituted;
         }
         Edit::SetFieldScript { name, event, script } => {
             pdfcraft_forms::set_field_script(doc, name, event, script.as_deref())?;
@@ -1119,7 +1119,8 @@ pub(crate) fn run_edit(doc: &mut pdfcraft_cos::Document, edit: &Edit, cx: &mut E
         Edit::DeleteObjects { page, objects } => crate::object_clip::delete(doc, *page, objects, |doc, edit| run_edit(doc, edit, cx))?,
         Edit::PasteObjects { page, clip, offset } => crate::object_clip::paste(doc, *page, clip, *offset)?,
         Edit::EditTextBlock { page, block, text, style } => {
-            cx.substituted = pdfcraft_edit::rewrite_block(doc, *page, *block, Some(text), style)?.substituted;
+            cx.substituted =
+                with_ligatures_spelled_out(text, |text| pdfcraft_edit::rewrite_block(doc, *page, *block, Some(text), style))?.substituted;
         }
         Edit::PrepareText { page } => {
             let result = pdfcraft_edit::text::forms::prepare(doc, *page)?;
@@ -1438,4 +1439,59 @@ fn convert_pdfa(
     pdfcraft_fonts::substitute_embed::embed_missing(doc);
     pdfcraft_preflight::convert_with(doc, level, cmyk).map_err(|e| EditError::Invalid(e.to_string()))?;
     Ok(())
+}
+
+/// `edit` with `text`; when that fails and `text` holds ligature characters (ﬀ ﬁ ﬂ ﬃ ﬄ ﬅ ﬆ, which
+/// reading a PDF gives for a ligature glyph), once more with the ligatures spelled as letters. The
+/// font the paragraph falls back to usually has no glyph for the ligature but has the letters.
+/// A failed edit leaves the document as it was, so the second try starts clean.
+fn with_ligatures_spelled_out<T>(
+    text: &str,
+    mut edit: impl FnMut(&str) -> Result<T, pdfcraft_edit::EditError>,
+) -> Result<T, pdfcraft_edit::EditError> {
+    let first = edit(text);
+    if first.is_ok() || !text.chars().any(|c| ('\u{FB00}'..='\u{FB06}').contains(&c)) {
+        return first;
+    }
+    let spelled: String = text
+        .chars()
+        .flat_map(|c| {
+            match c {
+                '\u{FB00}' => "ff",
+                '\u{FB01}' => "fi",
+                '\u{FB02}' => "fl",
+                '\u{FB03}' => "ffi",
+                '\u{FB04}' => "ffl",
+                '\u{FB05}' | '\u{FB06}' => "st",
+                _ => "",
+            }
+            .chars()
+            .chain((!('\u{FB00}'..='\u{FB06}').contains(&c)).then_some(c))
+        })
+        .collect();
+    edit(&spelled).or(first)
+}
+
+#[cfg(test)]
+mod ligature_tests {
+    use super::*;
+
+    /// A font that lacks the ligature but has the letters: the edit goes through with the letters.
+    #[test]
+    fn a_ligature_the_font_lacks_is_spelled_as_letters() {
+        let mut tried = Vec::new();
+        let done = with_ligatures_spelled_out("o\u{FB00}ice \u{FB01}le", |t| {
+            tried.push(t.to_string());
+            if t.contains('\u{FB00}') || t.contains('\u{FB01}') { Err(pdfcraft_edit::EditError::Invalid("no glyph".into())) } else { Ok(t.len()) }
+        });
+        assert!(done.is_ok());
+        assert_eq!(tried.last().map(String::as_str), Some("office file"));
+        // Text without ligatures is tried once, and its error is the one reported.
+        let mut n = 0;
+        let r: Result<(), _> = with_ligatures_spelled_out("plain", |_| {
+            n += 1;
+            Err(pdfcraft_edit::EditError::Invalid("x".into()))
+        });
+        assert!(r.is_err() && n == 1);
+    }
 }
