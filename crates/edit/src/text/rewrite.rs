@@ -1217,8 +1217,12 @@ pub(crate) fn rewrite_block_from(
     // A detected left-to-right right-aligned row keeps its right edge only when no other alignment
     // is asked for: centre, left and justify measure from the left edge, so they would run off
     // the page from a box that reaches back to the left margin.
+    // Text drawn backwards (a negative size, or a mirroring matrix) starts at its right edge: that
+    // edge is where the row begins, not a margin it was aligned to, so it is never anchored on it.
+    let mirrored = first.size * (o.tm[0] * o.ctm[0] + o.tm[1] * o.ctm[2]) < 0.0;
     let anchored_right = (rtl
         || (!centred
+            && !mirrored
             && matches!(style.align, None | Some(crate::added::Align::Right))
             && right_anchored_row(&b, &lines, crop[2] - 36.0, crop[0] + 36.0)))
         && upright
