@@ -67,6 +67,24 @@ pub fn theme() -> Option<Arc<ThemeDef>> {
         .clone()
 }
 
+/// PdfCraft's sizes with the Tinta look's air: controls a little taller and more room between rows
+/// and in dialogs, as in Tinta Correo. Gaps along a row stay as they are: wider ones make the
+/// toolbars fold their groups earlier.
+pub(crate) fn app_sizes(base: &Arc<craft::theme::AppSizes>) -> Arc<craft::theme::AppSizes> {
+    static SIZES: std::sync::OnceLock<Arc<craft::theme::AppSizes>> = std::sync::OnceLock::new();
+    SIZES
+        .get_or_init(|| {
+            let mut sizes = (**base).clone();
+            for (path, value) in
+                [("size.control.md", 32.0), ("space.gap.row", 7.0), ("space.gap.stack", 9.0), ("space.gap.section", 18.0), ("space.pad.dialog", 16.0)]
+            {
+                sizes.comfortable.insert(path.into(), craft::theme::SizeValue::Number(value));
+            }
+            Arc::new(sizes)
+        })
+        .clone()
+}
+
 /// The theme the window uses this frame: the Tinta one while the look is on.
 pub(crate) fn current() -> Option<Arc<ThemeDef>> {
     if on() { theme() } else { None }
