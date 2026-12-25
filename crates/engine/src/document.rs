@@ -115,6 +115,9 @@ pub enum EditNotice {
     /// letters the document uses) does not have, so those words were set in `font` instead and
     /// may look different from the rest.
     SubstitutedFont { font: String },
+    /// An edit of existing text made the paragraph longer, and its words now run over the text
+    /// next to them: nothing reflows around an edited paragraph.
+    TextOverlap,
 }
 
 /// The standards whose identification `id` has as `claim`: "PDF/A", "PDF/UA" or both, joined.
@@ -139,6 +142,7 @@ impl std::fmt::Display for EditNotice {
                 f,
                 "the document's own font does not have every letter you typed, so those words were set in {font} and may look different from the rest"
             ),
+            EditNotice::TextOverlap => write!(f, "the edited text is now drawn over other text on the page"),
             EditNotice::RedactionElsewhere(e) => elsewhere_text(e, f),
             EditNotice::RedactionIdentification(id) => {
                 use pdfcraft_redact::Claim;
