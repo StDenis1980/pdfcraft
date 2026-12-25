@@ -655,6 +655,9 @@ impl PdfCraftApp {
             root = root.library_theme(tinta);
         }
         root.sizes = Arc::clone(sizes);
+        if crate::tinta_theme::on() {
+            root.sizes = crate::tinta_theme::app_sizes(sizes);
+        }
         // Windows caption buttons and the free title band keep the normal arrow while remaining draggable.
         #[cfg(windows)]
         root.values.set(craft::ui::contract::MoveBandCursor::Arrow);
