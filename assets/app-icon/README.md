@@ -12,7 +12,7 @@ colours.
 | Colour | Hex | Used for |
 |---|---|---|
 | Ivory | `#F3EDE1` | the tile |
-| Edge | `#D8CBB2` | the 1.5 px tile outline |
+| Corner shading | derived | Each corner quarter shades from 12% darker at the corner to 35% lighter at the rim; the tile has no outline |
 | Tinta PDF red (app colour) | `#B03A2E` | the corners and the page |
 | Fold | `#E7B3AB` | the page's folded corner (large sizes only) |
 
