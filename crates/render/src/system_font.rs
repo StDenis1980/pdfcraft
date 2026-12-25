@@ -265,7 +265,11 @@ fn candidates(script: Script, family: ChineseFamily, bold: bool) -> Vec<Candidat
                 "arphic-uming/uming.ttc",
             ],
         };
-        ["/usr/share/fonts", "/usr/local/share/fonts"].iter().flat_map(|dir| names.iter().map(move |f| Path::new(dir).join(f))).collect()
+        // In a Flatpak sandbox the system fonts are under /run/host; /usr/share/fonts is the runtime's.
+        ["/run/host/fonts", "/run/host/local-fonts", "/run/host/user-fonts", "/usr/share/fonts", "/usr/local/share/fonts"]
+            .iter()
+            .flat_map(|dir| names.iter().map(move |f| Path::new(dir).join(f)))
+            .collect()
     };
     files.into_iter().map(|path| Candidate { path, region }).collect()
 }
