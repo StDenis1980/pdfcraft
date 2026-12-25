@@ -27,6 +27,8 @@ const APP: &str = "Tinta PDF";
 const MAX_WIDTH: f32 = 520.0;
 /// The list scrolls past this share of the window's height.
 const MAX_HEIGHT_SHARE: f32 = 0.6;
+/// Room the header, the list's margins and the Close row take, and some air round the window.
+const CHROME_HEIGHT: f32 = 340.0;
 /// The app's colour (its icon's), light and dark: the badge, the numbers and Close.
 const ACCENT: [Color32; 2] = [Color32::from_rgb(0xA8, 0x35, 0x2A), Color32::from_rgb(0xE5, 0x7A, 0x6C)];
 
@@ -117,7 +119,8 @@ fn draw_with(ui: &mut egui::Ui, lang: &str, accent: Color32) {
     let list = list(lang);
     let screen = ctx.content_rect();
     let width = MAX_WIDTH.min(screen.width() - 48.0).max(260.0);
-    let max_height = (screen.height() * MAX_HEIGHT_SHARE).max(160.0);
+    // The list scrolls; the header and the Close row around it need room too, so a low window shrinks the list.
+    let max_height = (screen.height() * MAX_HEIGHT_SHARE).min(screen.height() - CHROME_HEIGHT).max(60.0);
     let frame = Frame::new()
         .fill(c.card)
         .stroke(Stroke::new(1.0, c.border))
@@ -172,12 +175,16 @@ fn draw_with(ui: &mut egui::Ui, lang: &str, accent: Color32) {
                     ui.painter().hline(ui.max_rect().x_range(), line, Stroke::new(1.0, c.border));
                     Frame::new().inner_margin(Margin { left: 24, right: 24, top: 14, bottom: 16 }).show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let button = primary(ui, &c, tr(lang, CLOSE));
-                            if focus {
-                                button.request_focus();
-                            }
-                            close |= button.clicked();
+                        // In a row: a right-to-left layout alone fills all the height there is, and `Align::Center`
+                        // then puts the button in the middle of a layer as tall as the screen's scroll, far below it.
+                        ui.horizontal(|ui| {
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let button = primary(ui, &c, tr(lang, CLOSE));
+                                if focus {
+                                    button.request_focus();
+                                }
+                                close |= button.clicked();
+                            });
                         });
                     });
                     close
@@ -536,6 +543,23 @@ mod tests {
         }
         assert_ne!(tr("uk", CLOSE), CLOSE);
         assert_eq!(tr("pt-BR", CLOSE), CLOSE);
+    }
+
+    /// The Close button sits inside the window, on screen, below the list.
+    #[test]
+    fn the_close_button_is_on_screen() {
+        use egui_kittest::kittest::Queryable;
+        for size in [egui::vec2(1024.0, 768.0), egui::vec2(1600.0, 1000.0), egui::vec2(800.0, 500.0)] {
+            let mut h = egui_kittest::Harness::builder().with_size(size).build_ui_state(|ui, _: &mut ()| draw(ui, "en"), ());
+            crate::PdfCraftApp::install_runtime(&h.ctx);
+            h.run_steps(2);
+            open(&h.ctx);
+            h.run_steps(4);
+            let close: Vec<_> = h.query_all_by_label("Close").collect();
+            assert!(!close.is_empty(), "a Close control exists at {size:?}");
+            let button = close.iter().map(|n| n.rect()).max_by(|a, b| a.min.y.total_cmp(&b.min.y)).unwrap_or(egui::Rect::NOTHING);
+            assert!(button.max.y <= size.y && button.min.y >= 0.0, "Close is inside the screen at {size:?}: {button:?}");
+        }
     }
 
     /// The window is a modal layer: keys do not reach the document under it.
