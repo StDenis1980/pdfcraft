@@ -414,6 +414,10 @@ impl PdfCraftApp {
                     tl!("The document's own font does not have every letter you typed, so those words were set in {font} and may look different from the rest. To use another font, edit the paragraph again and pick one in Format text."),
                     &[("font", font)],
                 ),
+                pdfcraft_engine::EditNotice::TextOverlap => tl!(
+                    "The edited text is now longer and runs over the text next to it. Shorten it, or undo the edit and move the other text first."
+                )
+                .to_string(),
                 pdfcraft_engine::EditNotice::RedactionElsewhere(e) => crate::redact_ui::still_holding_note(e).unwrap_or_else(|| n.to_string()),
                 pdfcraft_engine::EditNotice::RedactionIdentification(id) => {
                     crate::redact_ui::identification_note(id).unwrap_or_else(|| n.to_string())

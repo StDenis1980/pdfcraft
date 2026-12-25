@@ -19379,3 +19379,27 @@ fn an_edit_that_would_leave_the_text_off_the_page_is_refused() {
         ),
     }
 }
+
+/// A paragraph that grows into the one below it adds words drawn over words; one that grows into
+/// free space does not.
+#[test]
+fn growing_a_paragraph_into_the_next_one_is_counted_as_a_collision() {
+    let page = "BT /F1 12 Tf 1 0 0 1 72 700 Tm (First paragraph) Tj ET BT /F1 12 Tf 1 0 0 1 72 650 Tm (Second paragraph) Tj ET";
+    let mut doc = text_page(page);
+    assert_eq!(text::word_collisions(&doc, 0), 0, "a page that reads normally has none");
+    let blocks = text::text_blocks(&doc, 0).unwrap();
+    let first = blocks.iter().position(|b| b.text.starts_with("First")).unwrap();
+    // Five lines at 14.4 spacing reach down onto the second paragraph, 50 points below the first.
+    text::replace_block(
+        &mut doc,
+        0,
+        first,
+        "First paragraph that now needs\nmore than one line of its\nown and then a third line\nand a fourth and a fifth\nline too",
+    )
+    .unwrap();
+    assert!(text::word_collisions(&doc, 0) > 0, "the grown paragraph runs over the second");
+
+    let mut roomy = text_page("BT /F1 12 Tf 1 0 0 1 72 700 Tm (First paragraph) Tj ET BT /F1 12 Tf 1 0 0 1 72 400 Tm (Second paragraph) Tj ET");
+    text::replace_block(&mut roomy, 0, 0, "First paragraph that now needs\nanother line of its own").unwrap();
+    assert_eq!(text::word_collisions(&roomy, 0), 0, "growing into free space collides with nothing");
+}
