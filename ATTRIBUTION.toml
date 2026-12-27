@@ -30,7 +30,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "data"
 usage = "The Tinta Office look, loaded by crates/ui-egui/src/tinta_theme.rs while Preferences › Appearance › Tinta Office look is on"
-sha256 = "8c8184ff35da5657dddf3b2bd297ffe65d1a9570b5c903440ae50b8e66bb4420"
+sha256 = "92978b4b309e3771326ebaab6a016af5aa7d7ef411dd787ad45a81cb4b9dfb59"
 
 [[asset]]
 path = "docs/images/pdfcraft-ocr-verify.png"
