@@ -71,7 +71,7 @@ pub(crate) use lines::{
 };
 pub use lines::{MAX_FORM_DEPTH, MAX_FORM_VISITS, glyph_text_lines, glyph_text_lines_with_blank_clips, text_lines};
 use lines::{page_dict, word_lines};
-pub use rewrite::{LineEdit, TEXT_OFF_PAGE, replace_line, rewrite_block};
+pub use rewrite::{LineEdit, TEXT_OFF_PAGE, replace_line, rewrite_block, word_collisions};
 use rewrite::{coincident_ops, rewrite_block_from};
 pub(crate) use rewrite::{paragraph_ops, reveal_ops, selectable_blocks, show_starts, translate_blocks};
 #[cfg(test)]

@@ -18650,6 +18650,47 @@ fn subset_text_pdf() -> Vec<u8> {
     out
 }
 
+/// A page of two paragraphs 50 points apart, in Helvetica.
+fn two_paragraph_pdf() -> Vec<u8> {
+    let content = "BT /F1 12 Tf 72 700 Td (First paragraph) Tj ET BT /F1 12 Tf 72 650 Td (Second paragraph) Tj ET";
+    let objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_string(),
+        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_string(),
+    ];
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offs = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offs.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let x = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for o in offs {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n", objs.len() + 1).as_bytes());
+    out
+}
+
+/// A paragraph edited so long that it runs over the next one says so; an edit that stays clear says nothing.
+#[test]
+fn a_paragraph_that_grows_over_the_next_one_says_so() {
+    let mut s = Session::new();
+    let id = s.open("a.pdf", None, Arc::new(two_paragraph_pdf()), None).unwrap();
+    s.apply(
+        id,
+        Edit::EditTextBlock { page: 0, block: 0, text: "First paragraph, a little longer".into(), style: pdfcraft_edit::BlockStyle::default() },
+    )
+    .unwrap();
+    assert!(s.get(id).unwrap().edit_notices.is_empty(), "{:?}", s.get(id).unwrap().edit_notices);
+    let long = "First paragraph that now needs\nmore than one line of its\nown and then a third line\nand a fourth and a fifth\nline too";
+    s.apply(id, Edit::EditTextBlock { page: 0, block: 0, text: long.into(), style: pdfcraft_edit::BlockStyle::default() }).unwrap();
+    assert!(s.get(id).unwrap().edit_notices.contains(&EditNotice::TextOverlap), "{:?}", s.get(id).unwrap().edit_notices);
+}
+
 /// Typing letters a subset font doesn't hold sets those words in another face; the user is told,
 /// and a later edit that needs no other face says nothing.
 #[test]

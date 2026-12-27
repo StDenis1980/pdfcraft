@@ -48,6 +48,38 @@ fn blocks_off_the_page(doc: &Document, page: usize) -> usize {
         .count()
 }
 
+/// How many pairs of words on `page` are drawn over each other (each box covers most of the smaller
+/// one). An edit that makes this grow has pushed text into its neighbour: nothing reflows around a
+/// paragraph that grew, so the person is told, not left to find it later.
+pub fn word_collisions(doc: &Document, page: usize) -> usize {
+    const MAX_WORDS: usize = 20_000;
+    let Ok(lines) = crate::text_lines(doc, page) else { return 0 };
+    let mut words: Vec<(usize, [f64; 4])> = lines
+        .iter()
+        .enumerate()
+        .flat_map(|(i, l)| l.ink.iter().map(move |r| (i, *r)))
+        .filter(|(_, r)| r.iter().all(|v| v.is_finite()) && r[2] > r[0] && r[3] > r[1])
+        .collect();
+    if words.len() > MAX_WORDS {
+        return 0;
+    }
+    words.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
+    let mut count = 0;
+    for (n, (la, a)) in words.iter().enumerate() {
+        for (lb, b) in words[n + 1..].iter().take_while(|(_, b)| b[0] < a[2]) {
+            if la == lb {
+                continue;
+            }
+            let (w, h) = (a[2].min(b[2]) - b[0], a[3].min(b[3]) - a[1].max(b[1]));
+            let smaller = ((a[2] - a[0]) * (a[3] - a[1])).min((b[2] - b[0]) * (b[3] - b[1]));
+            if w > 0.0 && h > 0.0 && w * h > 0.4 * smaller {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
 /// Runs `edit`, and refuses it (leaving the document as it was) when it leaves text wholly off
 /// a page that had none. Text drawn in a way the rewrite does not follow (a matrix
 /// changed inside a text object, a vertical font, a scale it cannot undo) comes out somewhere

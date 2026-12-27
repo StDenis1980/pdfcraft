@@ -500,6 +500,9 @@ impl Session {
         // Words the text's own font couldn't show were set in another face: said, not silent.
         // The edit names a drawn-glyph stand-in "Inter Type3"; the person reads "Inter".
         notices.extend(cx.substituted.take().map(|font| EditNotice::SubstitutedFont { font: font.trim_end_matches(" Type3").to_owned() }));
+        if std::mem::take(&mut cx.text_overlap) {
+            notices.push(EditNotice::TextOverlap);
+        }
         // Places applied redactions left that still hold the removed text, and what became of
         // the PDF/A or PDF/UA identification in the XMP they removed: said, not silent.
         notices.extend(cx.redaction_elsewhere.filter(|e| e.total() > 0 || e.unsearched).map(EditNotice::RedactionElsewhere));
