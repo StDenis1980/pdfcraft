@@ -26,6 +26,7 @@
     "wells": "round"
   },
   "light": {
+    "line.outline": "#00000000",
     "accent.solid": "#a8352a",
     "accent.strong": "#962e24",
     "accent.text": "#962e24",
@@ -48,6 +49,7 @@
     "text.on_accent": "#ffffff"
   },
   "dark": {
+    "line.outline": "#00000000",
     "accent.solid": "#e57a6c",
     "accent.strong": "#f2a095",
     "accent.text": "#f2a095",
