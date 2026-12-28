@@ -174,6 +174,25 @@ mod tests {
     use craft::ui::notices::PostedNotice;
 
     #[test]
+    fn text_on_the_clipboard_is_inserted_as_pages_after_the_selected_one() -> Result<(), Box<dyn std::error::Error>> {
+        let ctx = egui::Context::default();
+        let mut app = PdfCraftApp::for_unit_tests();
+        app.set_option(&ctx, "language", "en")?;
+        app.clipboard = Clipboard::new(MemoryClipboard::default());
+        let bytes = app.session.create_blank(300.0, 500.0, 2)?;
+        app.open_bytes(&ctx, "source.pdf", None, (*bytes).clone())?;
+        let _ = app.clipboard.write_text("Inserted from the clipboard")?;
+        app.views[0].select_pages(&[0]);
+        assert!(app.execute(&ctx, "page.insert_clipboard"));
+        let doc = app.session.get(app.views[0].id).ok_or("missing document")?;
+        assert!(doc.info.pages.len() > 2, "pages were added");
+        // The new page is the second: a blank page 1 and the old page 2 (blank) surround it.
+        let text = doc.info.pages.iter().map(|p| p.width).collect::<Vec<_>>();
+        assert!((text[0] - 300.0).abs() < 0.5 && (text[1] - 300.0).abs() > 1.0, "{text:?}");
+        Ok(())
+    }
+
+    #[test]
     fn copied_page_creates_new_pdf_from_clipboard() -> Result<(), Box<dyn std::error::Error>> {
         let ctx = egui::Context::default();
         let mut app = PdfCraftApp::for_unit_tests();
