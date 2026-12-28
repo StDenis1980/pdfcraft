@@ -192,8 +192,9 @@ fn a_failed_update_says_why_at_the_next_start() {
     super::notify_failed_update(&mut app, &paths);
     let notices = shown(app);
     assert!(notices.is_empty(), "{notices:?}");
-    // The file is outside PdfCraft's hands: a long one is cut, not shown whole (the reader keeps only its first 4096 bytes, so the end has to fit inside them). Its start and its
-    // end stay, and the end of a failed put-back says where the previous files are.
+    // The file is outside PdfCraft's hands: a long one is cut, not shown whole. Its start and its
+    // end stay, and the end of a failed put-back says where the previous files are. (Past 4096
+    // bytes `take_failure` itself keeps only the start.)
     let long = format!(
         "couldn't replace pdfcraft.exe ({}); couldn't put back pdfcraft.exe (Access is denied). The previous files are in C:\\PdfCraft\\update-recovery-1",
         "é".repeat(1_000)
@@ -205,7 +206,7 @@ fn a_failed_update_says_why_at_the_next_start() {
     assert!(notice.chars().count() < 700, "{} chars", notice.chars().count());
     assert!(notice.contains("couldn't replace pdfcraft.exe (éé") && notice.contains("é … é"), "{notice}");
     assert!(notice.ends_with("The previous files are in C:\\PdfCraft\\update-recovery-1"), "{notice}");
-    // An earlier start-up notice stays, beside the reason.
+    // An earlier start-up notice is shown too, not replaced by the reason.
     std::fs::write(paths.logs().join("self-update-error.txt"), "couldn't replace pdfcraft.exe (Access is denied. (os error 5))").unwrap();
     let mut app = crate::startup::test_app();
     super::notify_software_renderer(&mut app, eframe::wgpu::DeviceType::Cpu);
@@ -608,6 +609,19 @@ fn the_desktop_entry_names_the_window_class() {
     assert_eq!(class, Some(pdfcraft_engine::brand::UPSTREAM_APP_ID));
     let script = include_str!("../../../packaging/linux/tinta-brand.sh");
     assert!(script.contains(r#"-e "s|$UPSTREAM_ID|$BRAND_ID|g""#));
+}
+
+/// The file manager's "Combine files" entry (#585): a desktop action that hands the selected
+/// files to `--combine`, URIs and all (`%U`, as the main entry).
+#[test]
+fn the_desktop_entry_offers_combine_files() {
+    let entry = include_str!("../../../packaging/linux/ai.storyteller.pdfcraft.desktop");
+    let actions = entry.lines().find_map(|line| line.strip_prefix("Actions=")).unwrap_or_default();
+    assert!(actions.split(';').any(|a| a == "Combine"), "Actions={actions}");
+    let section = entry.split("[Desktop Action Combine]").nth(1).expect("a [Desktop Action Combine] group");
+    let section = section.split("\n[").next().unwrap_or_default();
+    assert!(section.lines().any(|line| line.starts_with("Name=")), "{section}");
+    assert_eq!(section.lines().find_map(|line| line.strip_prefix("Exec=")), Some("pdfcraft --combine %U"));
 }
 
 /// Both flatpak manifests build with the craft-i18n commit `craft-i18n.rev` pins (from the Tinta Office
