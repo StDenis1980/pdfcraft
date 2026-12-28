@@ -4298,10 +4298,10 @@ area = "E"
 tier = "P1"
 milestone = "M5"
 status = "partial"
-commands = ["comment.hide_all"]
+commands = ["comment.hide_all", "comment.hide_markup", "comment.hide_notes", "comment.hide_drawing"]
 tools = ["comments_hide"]
-evidence = ["crates/engine/src/tests.rs::comments_lock_take_checkmarks_hide_and_summarize", "crates/ui-egui/tests/it/comments.rs::comments_take_checkmarks_lock_hide_and_summarize", "crates/automation/tests/it/automation.rs::comment_checkmarks_locks_hiding_and_summaries_through_tools"]
-notes = "hide/show all comments (fields and links still draw); per-type hiding not yet"
+evidence = ["crates/engine/src/tests.rs::comments_lock_take_checkmarks_hide_and_summarize", "crates/engine/src/tests.rs::comment_kinds_hide_by_group", "crates/ui-egui/tests/it/comments.rs::comments_take_checkmarks_lock_hide_and_summarize", "crates/automation/tests/it/automation.rs::comment_checkmarks_locks_hiding_and_summaries_through_tools"]
+notes = "hide/show all comments (fields and links still draw); also by group of kinds in the Comments panel menu and comments_hide group: text markup, notes and text boxes, drawings and stamps (each hides alone; on screen only, printing and export still draw them). Not hidden separately: single kinds inside a group, pop-ups"
 
 [[feature]]
 id = "comment.popups"

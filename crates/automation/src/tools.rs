@@ -1190,9 +1190,16 @@ pub fn tools() -> Vec<ToolDef> {
                 json!({ "doc": doc(), "layer": { "type": ["string", "integer"], "description": "A layer name, or a 1-based position in doc_info's layers." }, "visible": { "type": "boolean" } }),
                 &["doc", "layer", "visible"],
             )),
-        t("comments_hide", "Hide all comments", "Hide or show every comment on the page (fields and links still draw). A view setting: the file doesn't change.")
+        t("comments_hide", "Hide all comments", "Hide or show every comment on the page (fields and links still draw), or with group only one group of kinds: groups hide separately from each other and from hide-all. A view setting: the file doesn't change.")
             .cmd("comment.hide_all")
-            .with(schema(json!({ "doc": doc(), "hidden": { "type": "boolean", "description": "Default true." } }), &["doc"])),
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "hidden": { "type": "boolean", "description": "Default true." },
+                    "group": { "type": "string", "enum": ["markup", "notes", "drawing"], "description": "Only this group: markup (highlight, underline, strikethrough, squiggly), notes (note, text box, caret) or drawing (ink, line, shapes, stamp, file attachment). Without it, every comment." }
+                }),
+                &["doc"],
+            )),
         t("view_reading_colors", "Set reading colours", "Set the document's reading colours (Acrobat's Replace Document Colors, in the Reading Options): solid text and line-art paints are remapped for readability and the page clears to the background colour in page_render. A view setting: the file doesn't change. mode is one of: off, black-on-white, white-on-black, yellow-on-black, green-on-black, or custom (which takes text and background as #RRGGBB). only_black maps only near-black paints (default false) and line_art also maps line-art paints (default true); both override the mode's preset. A flag that differs from the mode's preset default makes the returned mode read custom, because the resulting params no longer match any preset. Returns the resulting setting.")
             .cmd("a11y.reading_options")
             .with(schema(

@@ -967,6 +967,16 @@ impl PdfCraftApp {
                     }
                 }
             }
+            "comment.hide_markup" | "comment.hide_notes" | "comment.hide_drawing" => {
+                if let Some(i) = active {
+                    let doc = self.views[i].id;
+                    let group = id.strip_prefix("comment.hide_").unwrap_or_default().to_owned();
+                    let hide = !self.session.comment_group_hidden(doc, &group);
+                    if self.session.set_comment_group_hidden(doc, &group, hide) {
+                        self.views[i].invalidate_content();
+                    }
+                }
+            }
             "export.docx" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Docx),
             "export.pptx" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Pptx),
             "export.html" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Html),

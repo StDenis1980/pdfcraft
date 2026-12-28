@@ -70,6 +70,8 @@ pub struct RenderConfig {
     pub layers: Arc<Vec<(i32, i32, bool)>>,
     /// View ▸ Hide all comments: markup annotations aren't drawn (fields and links still are).
     pub hide_comments: bool,
+    /// Comment kinds (`/Subtype` names) a view hides while the others show (Comments ▸ Show by type).
+    pub hidden_comment_types: Arc<Vec<String>>,
     /// Annotations shown or hidden for viewing in place of their Hidden and NoView flags (object
     /// number, generation, shown): fields a document's page actions and timers showed or hid
     /// (an animation's frames). Display only; the document never changes.
