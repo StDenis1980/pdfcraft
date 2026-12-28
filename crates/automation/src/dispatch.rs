@@ -464,6 +464,60 @@ impl Automation {
                     .collect();
                 json!({ "page": page + 1, "count": list.len(), "images": list })
             }
+            "images_align" => {
+                let page = self.page(&a)?;
+                let numbers = a.ints("images")?;
+                let action = a.str("action")?;
+                let distribute = action.starts_with("distribute");
+                let count = self.doc(&a)?.page_images(page).len();
+                if numbers.len() < 2 || numbers.len() > 200 || (distribute && numbers.len() < 3) {
+                    return Err(ToolError::InvalidArgs(
+                        if distribute { "distribute needs 3 or more images" } else { "images needs 2 or more image numbers" }.into(),
+                    ));
+                }
+                let mut indices = Vec::new();
+                for k in numbers {
+                    if k < 1 || k as usize > count {
+                        return Err(ToolError::InvalidArgs(format!("image {k} is out of range: page {} has {count} images", page + 1)));
+                    }
+                    if indices.contains(&(k as usize - 1)) {
+                        return Err(ToolError::InvalidArgs(format!("image {k} is listed twice")));
+                    }
+                    indices.push(k as usize - 1);
+                }
+                // Top-left-origin boxes of what shows: the visible box when cropped or clipped.
+                let boxes: Vec<[f64; 4]> = {
+                    let doc = self.doc(&a)?;
+                    let info = &doc.info.pages[page];
+                    let images = doc.page_images(page);
+                    indices
+                        .iter()
+                        .map(|&i| {
+                            let rect = images[i].visible_rect.unwrap_or(images[i].rect);
+                            let (u, v) = (info.user_to_view(rect[0] as f32, rect[1] as f32), info.user_to_view(rect[2] as f32, rect[3] as f32));
+                            [u[0].min(v[0]), u[1].min(v[1]), u[0].max(v[0]), u[1].max(v[1])].map(f64::from)
+                        })
+                        .collect()
+                };
+                let shifts = crate::align::shifts(&boxes, action).ok_or_else(|| ToolError::InvalidArgs(format!("unknown action {action:?}")))?;
+                let info = self.doc(&a)?.info.pages[page].clone();
+                let mut edits = Vec::new();
+                let mut moved = Vec::new();
+                for ((&index, b), (dx, dy)) in indices.iter().zip(&boxes).zip(&shifts) {
+                    let rect = [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy].map(|v| (v * 100.0).round() / 100.0);
+                    moved.push(json!({"image": index + 1, "rect": rect}));
+                    if dx.abs() < 1e-6 && dy.abs() < 1e-6 {
+                        continue;
+                    }
+                    let change = pdfcraft_engine::ImageEdit::Transform(view_transform_to_user(&info, [1.0, 0.0, 0.0, 1.0, *dx, *dy])?);
+                    edits.push(Edit::EditPageImage { page, index, change });
+                }
+                if edits.is_empty() {
+                    return Err(failed("the images are already in place"));
+                }
+                self.apply(&a, Edit::Batch { label: "Align images".into(), edits })?;
+                json!({"page": page + 1, "images": moved})
+            }
             "image_edit" | "image_save" => {
                 let page = self.page(&a)?;
                 let n = self.doc(&a)?.page_images(page).len();

@@ -2265,11 +2265,11 @@ title = "Align and distribute objects"
 area = "C"
 tier = "P1"
 milestone = "M7"
-status = "planned"
+status = "partial"
 commands = []
-tools = []
-evidence = []
-notes = ""
+tools = ["images_align"]
+evidence = ["crates/automation/tests/it/automation.rs::aligning_and_spreading_images_is_one_undo_step"]
+notes = "images_align lines up two or more of a page's images by their visible boxes (left, right, top, bottom, centre, middle) or spreads three or more with equal gaps, as one undo step; images only, and no window command or menu entry yet."
 
 [[feature]]
 id = "edit.vector-edit"
