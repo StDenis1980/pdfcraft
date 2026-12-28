@@ -228,3 +228,53 @@ pub(crate) fn used_codes(doc: &Document, objs: &[(ObjRef, std::sync::Arc<Object>
     }
     out
 }
+
+/// Whether [`widths_disagree`] can judge this font's widths: it has an embedded TrueType program it can read and
+/// a mapping it understands.
+fn judged(doc: &Document, font: &Dict) -> bool {
+    match font.name(b"Subtype") {
+        Some(b"TrueType") => {
+            let roman = |n: &[u8]| n == b"MacRomanEncoding" || n == b"WinAnsiEncoding";
+            let encoding_ok = match font.get(b"Encoding").map(|e| doc.resolve(e)).as_deref() {
+                Some(Object::Name(n)) => roman(n),
+                Some(Object::Dict(e)) => matches!(e.get(b"BaseEncoding").map(|b| doc.resolve(b)).as_deref(), Some(Object::Name(n)) if roman(n)),
+                _ => false,
+            };
+            encoding_ok && font.get(b"Widths").is_some() && program(doc, font).is_some_and(|d| FontRef::new(&d).is_ok())
+        }
+        Some(b"Type0") => descendant(doc, font).is_some_and(|d| {
+            identity_encoded(doc, font)
+                && d.name(b"Subtype") == Some(b"CIDFontType2")
+                && matches!(d.get(b"CIDToGIDMap").map(|m| doc.resolve(m)).as_deref(), None | Some(Object::Name(_)))
+                && program(doc, &d).is_some_and(|p| FontRef::new(&p).is_ok())
+        }),
+        _ => false,
+    }
+}
+
+/// The names of the fonts the text shows that [`widths_disagree`] could not judge: embedded, but not a TrueType font
+/// it can map (Type 1, CFF, symbolic, or with an encoding it does not read).
+pub(crate) fn not_compared(doc: &Document, objs: &[(ObjRef, std::sync::Arc<Object>)]) -> Vec<String> {
+    let used = used_codes(doc, objs);
+    let mut names: Vec<String> = used
+        .iter()
+        .filter(|(_, codes)| !codes.is_empty())
+        .filter_map(|(r, _)| doc.get(*r).as_dict().cloned())
+        .filter(|font| font.name(b"Subtype") != Some(b"Type3") && !judged(doc, font))
+        .filter(|font| {
+            let descriptor = if font.name(b"Subtype") == Some(b"Type0") {
+                descendant(doc, font).and_then(|d| d.get(b"FontDescriptor").cloned())
+            } else {
+                font.get(b"FontDescriptor").cloned()
+            };
+            descriptor
+                .map(|fd| doc.resolve(&fd))
+                .and_then(|fd| fd.as_dict().cloned())
+                .is_some_and(|fd| fd.get(b"FontFile").is_some() || fd.get(b"FontFile2").is_some() || fd.get(b"FontFile3").is_some())
+        })
+        .map(|font| font.name(b"BaseFont").map_or_else(|| "?".to_owned(), |n| String::from_utf8_lossy(n).into_owned()))
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}

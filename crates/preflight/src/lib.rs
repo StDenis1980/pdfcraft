@@ -667,6 +667,12 @@ thread_local! {
     static ANNOT_ENTRIES_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// The embedded fonts the text shows whose glyph widths [`verify`] did not compare with the font program (PDF/A
+/// 6.2.11.5), by name: only TrueType fonts with a Roman encoding and Identity-encoded CID TrueType fonts are compared.
+pub fn widths_not_compared(doc: &Document) -> Vec<String> {
+    widths::not_compared(doc, &objects(doc))
+}
+
 /// Check `doc` against `level`.
 pub fn verify(doc: &Document, level: Level) -> Vec<Issue> {
     // Shared by `issue` and `located_issue`, each of which takes the list out, adds one issue and

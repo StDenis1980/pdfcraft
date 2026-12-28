@@ -2871,3 +2871,31 @@ fn widths_that_differ_from_the_font_program_are_reported_clause_6_2_11_5() {
     assert!(found([right[0], right[1] + 60.0, right[2]]), "a width that is off is reported");
     assert!(!found([right[0], right[1], right[2] + 60.0]), "a glyph the text never shows is not judged (C is not drawn)");
 }
+
+/// A shown embedded font whose widths are not compared (here a TrueType font with no Roman encoding) is named, and
+/// one that is compared, or never shown, is not.
+#[test]
+fn fonts_whose_widths_are_not_compared_are_named() {
+    let ttf: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
+    let hex: String = ttf.iter().map(|b| format!("{b:02X}")).collect();
+    let named = |encoding: &str, text: &str| -> Vec<String> {
+        let doc = build(
+            &[
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+                "<< /Type /Page /Parent 2 0 R /Contents 7 0 R /Resources << /Font << /F1 4 0 R >> >> >>",
+                &format!(
+                    "<< /Type /Font /Subtype /TrueType /BaseFont /Inter /FirstChar 65 /LastChar 67 /Widths [600 600 600] {encoding} /FontDescriptor 5 0 R >>"
+                ),
+                "<< /Type /FontDescriptor /FontName /Inter /Flags 4 /FontFile2 6 0 R >>",
+                &format!("<< /Filter /ASCIIHexDecode /Length {} >>\nstream\n{hex}>\nendstream", hex.len() + 1),
+                &format!("<< /Length 0 >>\nstream\n{text}\nendstream"),
+            ],
+            "",
+        );
+        widths_not_compared(&doc)
+    };
+    assert_eq!(named("", "BT /F1 12 Tf (AB) Tj ET"), ["Inter"]);
+    assert!(named("/Encoding /WinAnsiEncoding", "BT /F1 12 Tf (AB) Tj ET").is_empty(), "compared");
+    assert!(named("", "BT ET").is_empty(), "never shown");
+}

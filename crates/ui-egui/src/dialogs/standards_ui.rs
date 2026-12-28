@@ -10,6 +10,7 @@ use craft::ui::list::{Finding, Findings, FindingsList, FindingsSummary, Findings
 use craft::ui::patterns::form_dialogs::FormDialog;
 use craft::ui::pickers::Select;
 use craft::ui::sections::{DialogRole, FooterButton};
+use craft::ui::style::TypeRole;
 use egui::Ui;
 use pdfcraft_engine::pdfa::{Issue, Level};
 
@@ -60,6 +61,8 @@ struct Shown {
     /// The last verification; `None` until Verify runs and after the level changes, `Err` when it
     /// could not check the document.
     issues: Option<Result<Vec<Issue>, String>>,
+    /// Embedded fonts whose glyph widths the verification did not compare with the font program.
+    unchecked: Vec<String>,
 }
 
 /// Standards ▸ PDF/A, owned by the dialog host. Save as PDF/A and Verify keep it open.
@@ -88,7 +91,7 @@ impl PdfCraftApp {
         let text = if standards.is_empty() { tl!("none").to_string() } else { standards.join(", ") };
         // Worded as Edit ▸ Undo will name it.
         let remove = declared.pdfa.is_some().then(|| crate::i18n::edit_label(&removal().label()));
-        Shown { declared: text, remove, intents: declared.output_intents.clone(), issues: None }
+        Shown { declared: text, remove, intents: declared.output_intents.clone(), issues: None, unchecked: Vec::new() }
     }
 
     /// Opens the PDF/A dialog on the remembered level, with nothing verified yet.
@@ -154,9 +157,12 @@ impl PdfCraftApp {
             None => None,
         };
         let current = self.pdfa_declared();
+        let fresh = matches!(issues, Some(Some(Ok(_))));
+        let unchecked = if fresh { self.active_ids().and_then(|(_, id)| self.session.get(id)).map(|d| d.pdfa_widths_not_compared()) } else { None };
         if let Some(d) = self.dialogs.get_mut::<PdfaDialog>() {
             let kept = d.shown.issues.take();
-            d.shown = Shown { issues: issues.unwrap_or(kept), ..current };
+            let kept_unchecked = std::mem::take(&mut d.shown.unchecked);
+            d.shown = Shown { issues: issues.unwrap_or(kept), unchecked: unchecked.unwrap_or(kept_unchecked), ..current };
         }
     }
 }
@@ -235,6 +241,13 @@ impl StackDialog for PdfaDialog {
                             &mut |key, icx| findings[*key as usize].row(&icx.words::<FindingsWords>()),
                         );
                     }
+                }
+                if matches!(shown.issues, Some(Ok(_))) && !shown.unchecked.is_empty() {
+                    let names = shown.unchecked.join(", ");
+                    Text::new(crate::i18n::fmt(tl!("Glyph widths were not compared with the font program for: {names}"), &[("names", &names)]))
+                        .role(TypeRole::Caption)
+                        .shade(Shade::Muted)
+                        .show(ui);
                 }
                 true
             });

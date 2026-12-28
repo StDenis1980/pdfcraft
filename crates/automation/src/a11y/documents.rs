@@ -51,6 +51,7 @@ impl Automation {
             "no_findings": issues.is_empty(),
             "note": "Result of PdfCraft's own checks, which cover only part of the standard; it is not a validator result and does not promise conformance. Run a PDF/A validator before sending the file where conformance is required.",
             "issues": issues,
+            "widths_not_compared": doc.pdfa_widths_not_compared(),
             "declared": { "pdfa": d.pdfa.map(|(p, c)| format!("PDF/A-{p}{}", c.to_lowercase())), "pdfua": d.pdfua, "output_intents": d.output_intents },
         }))
     }
