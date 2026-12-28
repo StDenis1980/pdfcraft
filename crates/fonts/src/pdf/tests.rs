@@ -2372,3 +2372,18 @@ fn widths_the_font_declares_are_told_from_fallbacks() {
     assert!(!implied.width_declared(2), "a CID /W leaves out, with no /DW, takes the implied 1000");
     assert!(cid(&mut doc, Some(500)).width_declared(2));
 }
+
+/// A Type 0 font whose own CMap has codespaces of one and two bytes (a UTF-8 CMap) takes each
+/// character in the length its code needs: text written with two zero bytes in front of every
+/// code showed empty boxes.
+#[test]
+fn a_mixed_length_codespace_encodes_each_code_in_its_own_length() {
+    let mut doc = Document::new_empty();
+    let cmap = "1 begincodespacerange <00> <7F> endcodespacerange 1 begincodespacerange <C280> <DFBF> endcodespacerange";
+    let tu = "1 begincodespacerange <00> <7F> endcodespacerange 1 begincodespacerange <C280> <DFBF> endcodespacerange \
+              2 beginbfchar <41> <0041> <D09C> <041C> endbfchar";
+    let f = composite(&mut doc, cmap, Vec::new(), tu);
+    let m = Metrics::from_dict(&doc, &f);
+    let bytes = m.encode("AМ").expect("both letters have codes");
+    assert_eq!(bytes, vec![0x41, 0xD0, 0x9C]);
+}

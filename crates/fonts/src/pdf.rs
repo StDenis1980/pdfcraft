@@ -1497,9 +1497,29 @@ impl Metrics {
         for ch in text.chars() {
             let code = *reverse.get(&ch)?;
             let bytes = code.to_be_bytes();
-            out.extend_from_slice(&bytes[4 - self.code_len.clamp(1, 4)..]);
+            out.extend_from_slice(&bytes[4 - self.bytes_of(code)..]);
         }
         Some(out)
+    }
+
+    /// How many bytes `code` is written in. A CMap with codespace ranges of several lengths (the
+    /// UTF-8 CMaps some exporters write have one to four) splits a string by them, so a code goes
+    /// in the shortest range length whose every byte it fits; every other font writes all its
+    /// codes at one length.
+    fn bytes_of(&self, code: u32) -> usize {
+        let one_length = self.code_len.clamp(1, 4);
+        let Codes::Ranges(ranges) = &self.codes else { return one_length };
+        let bytes = code.to_be_bytes();
+        for len in 1..=4 {
+            let wanted = &bytes[4 - len..];
+            let leading_zero = bytes[..4 - len].iter().any(|b| *b != 0);
+            if !leading_zero
+                && ranges.iter().any(|(l, lo, hi)| *l == len && wanted.iter().zip(lo.iter().zip(hi)).all(|(b, (lo, hi))| (*lo..=*hi).contains(b)))
+            {
+                return len;
+            }
+        }
+        one_length
     }
 }
 
