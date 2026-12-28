@@ -918,6 +918,12 @@ impl PdfCraftApp {
                     self.choose_right_panel(Some(crate::RightPanel::Search));
                 }
             }
+            "edit.search_folder" => {
+                #[cfg(not(target_arch = "wasm32"))]
+                self.open_folder_search();
+                #[cfg(target_arch = "wasm32")]
+                self.notify_tr("Searching a folder needs the desktop app");
+            }
             "export.all_images" => crate::export_ui::open(self, ctx, crate::export_ui::ExportKind::AllImages),
             "edit.text" => {
                 self.quick_tool = crate::QuickTool::AddText;

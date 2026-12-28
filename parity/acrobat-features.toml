@@ -1499,10 +1499,10 @@ area = "B"
 tier = "P1"
 milestone = "M12"
 status = "partial"
-commands = []
+commands = ["edit.search_folder"]
 tools = ["folder_find"]
-evidence = ["crates/automation/src/batch.rs::folder_find_reports_matching_files_and_skips_unreadable_ones"]
-notes = "Headless only so far: folder_find reads each PDF in files and folders without opening it and returns matches with page and line. No search window for folders yet, no index (every call reads the files again); scanned pages need OCR first."
+evidence = ["crates/automation/src/batch.rs::folder_find_reports_matching_files_and_skips_unreadable_ones", "crates/ui-egui/src/dialogs/folder_search_ui.rs::the_dialog_lists_the_files_that_hold_the_phrase_and_opens_one"]
+notes = "Edit ▸ Search in folder (desktop) and folder_find: each PDF under a folder is read without opening it; matches show file, page and line, and a click opens the file (on its first page, not the match). No index, every search reads the files again; scanned pages need OCR first; not on the web."
 
 [[feature]]
 id = "view.search-boolean"

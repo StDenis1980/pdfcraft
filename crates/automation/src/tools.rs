@@ -170,6 +170,7 @@ pub fn tools() -> Vec<ToolDef> {
             }), &["paths","out_dir","steps"])),
         t("folder_find", "Find text in files and folders", "Search the text of every PDF in files and folders for a phrase (case- and accent-insensitive, as text_find) and return, per file, the matches with page number, matched text and the line they sit on. Reads one file at a time without opening it as a document, so no tab changes. recursive defaults to true. Stops after limit matches (default 200) or 2000 files, then complete is false; per_file caps one file's matches (default 5); at most 5000 pages of one file are read. Files that can't be read (damaged, password-protected) are listed in skipped, with links; the search goes on. Scanned pages without a text layer find nothing: run OCR first. Discovery is bounded to 10000 entries and 64 folder levels.")
             .ro()
+            .cmd("edit.search_folder")
             .with(schema(json!({
                 "paths": {"type":"array","items":{"type":"string"},"minItems":1,"maxItems":1000},
                 "query": {"type":"string","minLength":1},
