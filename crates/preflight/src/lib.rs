@@ -215,6 +215,7 @@ pub const WORDINGS: &[&str] = &[
     "Content sets the rendering intent {}, which isn't a standard one",
     "Content sets a rendering intent that isn't a name",
     "The form asks viewers to make appearances (NeedAppearances)",
+    "A non-symbolic TrueType font has no MacRomanEncoding or WinAnsiEncoding",
     "Content uses an operator ISO 32000-1 doesn't define",
     "The form has an XFA part, which PDF/A doesn't allow",
     "The document asks viewers to render it first (NeedsRendering)",
@@ -1335,6 +1336,13 @@ fn check_font(doc: &Document, d: &Dict, issue: &mut impl FnMut(&'static str, &'s
         .map(|fd| doc.resolve(&fd))
         .and_then(|fd| fd.as_dict().cloned())
         .is_some_and(|fd| fd.get(b"FontFile").is_some() || fd.get(b"FontFile2").is_some() || fd.get(b"FontFile3").is_some());
+    // 6.2.11.6: a non-symbolic TrueType font is encoded with MacRomanEncoding or WinAnsiEncoding,
+    // or a dictionary whose base encoding is one of them (with no base, only what its Differences
+    // name is judged by the Adobe glyph list, which isn't checked here). A font with no
+    // /Encoding at all, or one that names another encoding, is reported.
+    if sub == Some(b"TrueType") && is_nonsymbolic(doc, d) && !truetype_encoding_allowed(doc, d) {
+        issue("6.2.11.6", "A non-symbolic TrueType font has no MacRomanEncoding or WinAnsiEncoding", None, None, false);
+    }
     // 6.2.11.3.2: an embedded CIDFontType2 font names how its CIDs map to glyphs.
     if sub == Some(b"Type0")
         && embedded
@@ -1350,6 +1358,26 @@ fn check_font(doc: &Document, d: &Dict, issue: &mut impl FnMut(&'static str, &'s
             Some(n) => issue("6.2.11.4", "The font {} isn't embedded", Some(n), None, false),
             None => issue("6.2.11.4", "A font isn't embedded", None, None, false),
         }
+    }
+}
+
+/// Whether the font's descriptor says it is non-symbolic (flag bit 6 set, symbolic bit 3 clear).
+fn is_nonsymbolic(doc: &Document, font: &Dict) -> bool {
+    let flags = font
+        .get(b"FontDescriptor")
+        .map(|fd| doc.resolve(fd))
+        .and_then(|fd| fd.as_dict().and_then(|fd| fd.get(b"Flags").and_then(|f| doc.resolve(f).as_f64().map(|v| v as i64))));
+    flags.is_some_and(|f| f & 0b10_0000 != 0 && f & 0b100 == 0)
+}
+
+/// Whether a TrueType font's `/Encoding` is one PDF/A-2 6.2.11.6 allows, as far as it can be told
+/// without the glyph list: a dictionary that names no base encoding is given the benefit of the doubt.
+fn truetype_encoding_allowed(doc: &Document, font: &Dict) -> bool {
+    let is_roman = |n: &[u8]| n == b"MacRomanEncoding" || n == b"WinAnsiEncoding";
+    match font.get(b"Encoding").map(|e| doc.resolve(e)).as_deref() {
+        Some(Object::Name(n)) => is_roman(n),
+        Some(Object::Dict(e)) => e.get(b"BaseEncoding").map(|b| doc.resolve(b)).is_none_or(|b| matches!(&*b, Object::Name(n) if is_roman(n))),
+        _ => false,
     }
 }
 
