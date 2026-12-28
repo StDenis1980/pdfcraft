@@ -201,9 +201,8 @@ impl Discovery {
     }
 }
 
-/// Most PDFs `folder_find` reads in one call, and the most pages it reads from one of them.
+/// Most PDFs `folder_find` reads in one call.
 const FIND_MAX_FILES: usize = 2_000;
-const FIND_MAX_PAGES: usize = 5_000;
 
 impl Automation {
     /// Search the text of every PDF in files and folders for a phrase, the way `text_find` searches
@@ -255,24 +254,14 @@ impl Automation {
                 if input.len() as u64 > MAX_INPUT {
                     return Err(failed("file exceeds 512 MiB"));
                 }
-                let bytes = Arc::new(input);
-                let pages = pdfcraft_render::PageRenderer::new(bytes.clone(), Default::default()).page_count();
-                if pages == 0 {
-                    return Err(failed("no pages could be read (a password may be needed)"));
-                }
-                let wanted: Vec<usize> = (0..pages.min(FIND_MAX_PAGES)).collect();
-                let mut found = Vec::new();
-                for (p, text) in crate::pages::extract_parallel(&bytes, None, &wanted) {
-                    let Ok(text) = text else { continue };
-                    for r in text.find_opts_limited(query, false, false, per_file.saturating_sub(found.len())) {
-                        let line = text.line_at(r.start).map_or(r.clone(), |(a, b)| a..b);
-                        let (snippet, _) = crate::pages::clip_match_text(text.text_of(line));
-                        found.push(json!({"page": p + 1, "text": text.text_of(r), "line": snippet}));
-                    }
-                    if found.len() >= per_file {
-                        break;
-                    }
-                }
+                let found = pdfcraft_engine::folder_search::search_bytes(Arc::new(input), query, per_file, &|| true).map_err(failed)?;
+                let found: Vec<Value> = found
+                    .into_iter()
+                    .map(|f| {
+                        let (line, _) = crate::pages::clip_match_text(f.line);
+                        json!({"page": f.page, "text": f.text, "line": line})
+                    })
+                    .collect();
                 Ok(found)
             }))
             .unwrap_or_else(|_| Err(failed("reading this file failed unexpectedly")));
