@@ -43,7 +43,7 @@ fn is_id_number(part: &str) -> bool {
     let (first, last) = (first.to_ascii_uppercase(), *last);
     let digits = |x: &[u8]| x.iter().all(u8::is_ascii_digit);
     let dni = first.is_ascii_digit() && digits(middle) && last.is_ascii_alphabetic();
-    let nie = matches!(first, b'X' | b'Y' | b'Z') && digits(middle) && last.is_ascii_alphabetic();
+    let nie = matches!(first, b'X'..=b'Z') && digits(middle) && last.is_ascii_alphabetic();
     let cif = first.is_ascii_alphabetic() && digits(middle) && last.is_ascii_alphanumeric();
     dni || nie || cif
 }

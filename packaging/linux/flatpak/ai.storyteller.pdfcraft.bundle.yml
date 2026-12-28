@@ -128,5 +128,5 @@ modules:
         path: stage
       - type: git
         url: https://github.com/StDenis1980/craft-i18n
-        commit: 6a27258a3e4fab9769e8ce91c391c812d2166ee6
+        commit: 376035e92da081b5558dca6a0452690666f2b621
         dest: craft-i18n

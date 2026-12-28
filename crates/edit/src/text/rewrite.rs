@@ -23,9 +23,76 @@ pub struct LineEdit {
 
 /// Replace the text of line `line` (an index into [`text_lines`]) on `page` with `text`.
 pub fn replace_line(doc: &mut Document, page: usize, line: usize, text: &str) -> Result<LineEdit, EditError> {
-    let edit = replace_line_with_limit(doc, page, line, text, MAX_TYPE3_GLYPHS)?;
-    drop_unused_fallback_fonts(doc, page);
-    Ok(edit)
+    keeping_text_on_page(doc, page, |doc| {
+        let edit = replace_line_with_limit(doc, page, line, text, MAX_TYPE3_GLYPHS)?;
+        drop_unused_fallback_fonts(doc, page);
+        Ok(edit)
+    })
+}
+
+/// Why an edit that would leave its paragraph off the page is refused (the window shows it translated,
+/// keyed by this text).
+pub const TEXT_OFF_PAGE: &str =
+    "this text is drawn in a way that can't yet be kept in place when it is edited: the paragraph would end up off the page, so nothing was changed";
+
+/// How many text blocks of `page` lie wholly outside its crop box.
+fn blocks_off_the_page(doc: &Document, page: usize) -> usize {
+    let Ok(blocks) = crate::text_blocks(doc, page) else { return 0 };
+    let Some(p) = pdfcraft_model::pages(doc).into_iter().nth(page) else { return 0 };
+    let crop = p.crop(doc);
+    blocks
+        .iter()
+        .filter(|b| {
+            b.rect.iter().all(|v| v.is_finite()) && (b.rect[2] < crop[0] || b.rect[0] > crop[2] || b.rect[3] < crop[1] || b.rect[1] > crop[3])
+        })
+        .count()
+}
+
+/// How many pairs of words on `page` are drawn over each other (each box covers most of the smaller
+/// one). An edit that makes this grow has pushed text into its neighbour: nothing reflows around a
+/// paragraph that grew, so the person is told, not left to find it later.
+pub fn word_collisions(doc: &Document, page: usize) -> usize {
+    const MAX_WORDS: usize = 20_000;
+    let Ok(lines) = crate::text_lines(doc, page) else { return 0 };
+    let mut words: Vec<(usize, [f64; 4])> = lines
+        .iter()
+        .enumerate()
+        .flat_map(|(i, l)| l.ink.iter().map(move |r| (i, *r)))
+        .filter(|(_, r)| r.iter().all(|v| v.is_finite()) && r[2] > r[0] && r[3] > r[1])
+        .collect();
+    if words.len() > MAX_WORDS {
+        return 0;
+    }
+    words.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
+    let mut count = 0;
+    for (n, (la, a)) in words.iter().enumerate() {
+        for (lb, b) in words[n + 1..].iter().take_while(|(_, b)| b[0] < a[2]) {
+            if la == lb {
+                continue;
+            }
+            let (w, h) = (a[2].min(b[2]) - b[0], a[3].min(b[3]) - a[1].max(b[1]));
+            let smaller = ((a[2] - a[0]) * (a[3] - a[1])).min((b[2] - b[0]) * (b[3] - b[1]));
+            if w > 0.0 && h > 0.0 && w * h > 0.4 * smaller {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
+/// Runs `edit`, and refuses it (leaving the document as it was) when it leaves text wholly off
+/// a page that had none. Text drawn in a way the rewrite does not follow (a matrix
+/// changed inside a text object, a vertical font, a scale it cannot undo) comes out somewhere
+/// else, and a paragraph the person can no longer see or reach is worse than an edit refused.
+fn keeping_text_on_page<T>(doc: &mut Document, page: usize, edit: impl FnOnce(&mut Document) -> Result<T, EditError>) -> Result<T, EditError> {
+    let (before, backup) = (blocks_off_the_page(doc, page), doc.clone());
+    let done = edit(doc)?;
+    // A page that already had text off it (an unusual crop, text parked outside) is no evidence either way.
+    if before == 0 && blocks_off_the_page(doc, page) > 0 {
+        *doc = backup;
+        return Err(EditError::Invalid(TEXT_OFF_PAGE.into()));
+    }
+    Ok(done)
 }
 
 /// Refuses a rewrite that would remove text drawn as a clipping path (`4 Tr` to `7 Tr`). Such
@@ -86,7 +153,7 @@ pub(crate) fn replace_line_with_limit(doc: &mut Document, page: usize, line: usi
         None => {
             let fallback_shown = crate::bidi::to_visual(&text);
             if needs_type3(&text) {
-                let fallback = type3_font(doc, &mut fonts_res, &text, source_family(&target.base_font), target.bold, max_glyphs)?;
+                let fallback = type3_font(doc, &mut fonts_res, &text, source_family(&target.base_font), target.bold, target.italic, max_glyphs)?;
                 let runs = type3_encode(&fallback, &fallback_shown)
                     .ok_or_else(|| EditError::Invalid(format!("\"{text}\" can't be shown by the {} fallback", fallback.family)))?;
                 let size = font_size_before(&ops, first).unwrap_or(target.size);
@@ -309,9 +376,11 @@ fn on_same_baseline(line: &TextLine, target: &TextLine) -> bool {
 
 /// Rewrite paragraph `block` with new text (or its own) and formatting, rewrapped to its width.
 pub fn rewrite_block(doc: &mut Document, page: usize, block: usize, text: Option<&str>, style: &BlockStyle) -> Result<LineEdit, EditError> {
-    let edit = rewrite_block_with_limit(doc, page, block, text, style, MAX_TYPE3_GLYPHS)?;
-    drop_unused_fallback_fonts(doc, page);
-    Ok(edit)
+    keeping_text_on_page(doc, page, |doc| {
+        let edit = rewrite_block_with_limit(doc, page, block, text, style, MAX_TYPE3_GLYPHS)?;
+        drop_unused_fallback_fonts(doc, page);
+        Ok(edit)
+    })
 }
 
 /// [`rewrite_block`] with the most unique characters one generated font may hold (tests lower it).
@@ -351,10 +420,27 @@ fn choose_rewrite_path(
     }
     let upright = members.iter().all(|line| line.upright());
     let visual_indic = members.iter().any(|line| line.visual_order);
+    // Text in a visual-order (legacy Indic) font is rewritten by the single-style path too, which
+    // has no part-of-the-text formatting: refused rather than dropped without a word (#7275).
+    if visual_indic && !style.ranges.is_empty() {
+        return Err(EditError::Invalid("formatting part of text in a visual-order (legacy Indic) font isn't supported yet".into()));
+    }
     // A whole-paragraph face can use styled layout in the displayed page's axes.
     // Individually styled ranges on turned text still need their own layout.
     if !upright && (!style.ranges.is_empty() || (visual_indic && style.resource.is_some())) {
         return Err(EditError::Invalid("the requested formatting of turned text is not supported".into()));
+    }
+    // Vertical text (a `-V` or `WMode 1` CMap) advances down the page; the styled path lays runs
+    // out along page x and would turn a column into a squeezed row (#7280).
+    if !style.ranges.is_empty() || style.resource.is_some() {
+        for line in members {
+            let font = fonts.get(line.font.as_bytes()).and_then(|f| doc.resolve(f).as_dict().cloned());
+            if let Some(font) = font
+                && vertical_encoding(doc, &font)?
+            {
+                return Err(EditError::Invalid("formatting part of vertical text, or choosing a document font for it, isn't supported yet".into()));
+            }
+        }
     }
     let has_special_text = text.is_some_and(|draft| {
         draft.contains(row_break)
@@ -1217,8 +1303,12 @@ pub(crate) fn rewrite_block_from(
     // A detected left-to-right right-aligned row keeps its right edge only when no other alignment
     // is asked for: centre, left and justify measure from the left edge, so they would run off
     // the page from a box that reaches back to the left margin.
+    // Text drawn backwards (a negative size, or a mirroring matrix) starts at its right edge: that
+    // edge is where the row begins, not a margin it was aligned to, so it is never anchored on it.
+    let mirrored = first.size * (o.tm[0] * o.ctm[0] + o.tm[1] * o.ctm[2]) < 0.0;
     let anchored_right = (rtl
         || (!centred
+            && !mirrored
             && matches!(style.align, None | Some(crate::added::Align::Right))
             && right_anchored_row(&b, &lines, crop[2] - 36.0, crop[0] + 36.0)))
         && upright
@@ -1234,7 +1324,7 @@ pub(crate) fn rewrite_block_from(
     let tm = emit_text_matrix(o, emit)?;
     let type3 = if !reuse && needs_type3(&flat) {
         let missing: String = flat.chars().filter(|ch| !source_chars.contains(ch)).collect();
-        Some(type3_font(doc, &mut fonts_res, &missing, family, bold, max_glyphs)?)
+        Some(type3_font(doc, &mut fonts_res, &missing, family, bold, italic, max_glyphs)?)
     } else {
         None
     };

@@ -323,6 +323,9 @@ pub struct LineEditor {
     rise: Vec<pdfcraft_engine::RangeStyle>,
     /// The box's own Undo and Redo, which starts from the text the page has.
     pub(crate) history: TypingHistory,
+    /// The letters of `text` the paragraph's fonts can't show, for the text they were worked out
+    /// for (so it is read again only when the text changes).
+    lacking: (String, String),
 }
 
 /// Two editors are equal when they hold the same paragraph in the same state: the history is a
@@ -472,6 +475,8 @@ impl LineEditor {
             style.ranges.push(pdfcraft_engine::RangeStyle {
                 range,
                 family: style.family.take(),
+                bold: None,
+                italic: None,
                 resource: style.resource.take(),
                 size: style.size.take(),
                 color: style.color.take(),
@@ -959,7 +964,7 @@ fn open_by_click(session: &mut PageSession, doc: &pdfcraft_engine::Document, pag
         if session.content.hold_blocked() {
             return None;
         }
-        finished = session.content.finish_draft(doc.added());
+        finished = session.content.queue_draft(doc.added());
         session.content.selected = None;
     }
     // A click that moves the editor to another paragraph applies the open one first, so its typed
@@ -1025,6 +1030,7 @@ fn open_editor(session: &mut PageSession, doc: &pdfcraft_engine::Document, page:
         extras: Extras::default(),
         extras0: Extras::default(),
         rise: Vec::new(),
+        lacking: (String::new(), String::new()),
     });
 }
 
@@ -1498,6 +1504,7 @@ fn editor_session(
         (output, host.galley())
     };
     ed.follow_selection(selection_before, selection);
+    show_lacking_letters(ui, doc, ed, live);
     if ed.has_changes() {
         ParagraphText::new(origin, Arc::clone(&galley), text_color).show_at(ui, page_clip);
     }
@@ -1514,6 +1521,57 @@ fn editor_session(
         }
         Some(_) => take_paragraph_edit(session),
     }
+}
+
+/// Under the open paragraph: the letters typed that the paragraph's own fonts don't have, which the
+/// edit will set in a similar font instead (said again, with the font's name, once applied).
+fn show_lacking_letters(ui: &mut egui::Ui, doc: &pdfcraft_engine::Document, ed: &mut LineEditor, live: Rect) {
+    if ed.lacking.0 != ed.text {
+        let fonts: Vec<String> = match &ed.source {
+            Some((_, lines)) => {
+                let mut f: Vec<String> = lines.iter().map(|l| l.font.clone()).collect();
+                f.sort();
+                f.dedup();
+                f
+            }
+            None => Vec::new(),
+        };
+        ed.lacking = (ed.text.clone(), doc.letters_the_text_lacks(ed.page, &fonts, &ed.text));
+    }
+    // A font picked in Format text replaces the paragraph's own: the stand-in is then the person's
+    // choice, and the letters the old font lacked are not news.
+    let font_picked = ed.font_resource.is_some() || ed.look.family != ed.look0.family || ed.family_chosen;
+    let letters = &ed.lacking.1;
+    if letters.is_empty() || font_picked {
+        return;
+    }
+    let shown: Vec<String> = letters.chars().take(12).map(String::from).collect();
+    let more = if letters.chars().count() > 12 { "…" } else { "" };
+    let message = crate::i18n::fmt(
+        tl!("The document's font does not have {letters}{more}. They will be set in a similar font, which may look a little different."),
+        &[("letters", &shown.join(" ")), ("more", more)],
+    );
+    // On the theme's own panel colour, so the text reads (4.5:1) on a light page and a dark one.
+    let fill = ui.visuals().window_fill();
+    let warn = readable_text(ui.visuals().warn_fg_color, fill, ui.visuals().strong_text_color());
+    egui::Area::new(ui.make_persistent_id(("paragraph-lacking-letters", ed.page, ed.block)))
+        .order(egui::Order::Foreground)
+        .fixed_pos(live.left_bottom() + egui::vec2(0.0, 6.0))
+        .show(ui.ctx(), |ui| {
+            let label = egui::Frame::NONE
+                .fill(fill)
+                .inner_margin(egui::Margin::symmetric(6, 3))
+                .corner_radius(4)
+                .show(ui, |ui| ui.label(egui::RichText::new(message).color(warn).size(12.0)))
+                .inner;
+            // A screen reader announces the hint as it appears and changes, without moving the focus.
+            ui.ctx().accesskit_node_builder(label.id, |node| node.set_live(egui::accesskit::Live::Polite));
+        });
+}
+
+/// `color` moved towards `text` until it reads on `background` at 4.5:1 (WCAG 2, small text).
+fn readable_text(color: egui::Color32, background: egui::Color32, text: egui::Color32) -> egui::Color32 {
+    (0..=8).map(|step| color.lerp_to_gamma(text, step as f32 / 8.0)).find(|c| layout::contrast(*c, background) >= 4.5).unwrap_or(text)
 }
 
 /// Close the paragraph and keep its draft available for restoration if applying the edit fails.
@@ -1740,6 +1798,7 @@ mod tests {
             extras: Extras::default(),
             extras0: Extras::default(),
             rise: Vec::new(),
+            lacking: (String::new(), String::new()),
             history: TypingHistory::new(Typed::of(block.text.clone(), None, vec![None, None])),
         };
         (app, ed)
@@ -1763,6 +1822,48 @@ mod tests {
             let (size, rise) = (r.size.unwrap_or_default(), r.rise.unwrap_or_default());
             assert!(size < 20.0 && rise > 0.0, "smaller than the picked size and raised: {ranges:?}");
             assert!((size - 20.0 * ratios.size).abs() < 1e-9 && (rise - 20.0 * ratios.superscript_rise).abs() < 1e-9, "{ranges:?}");
+        }
+    }
+
+    /// Letters the paragraph's fonts lack are named under the open paragraph, in a live region so a
+    /// screen reader announces them; a paragraph whose letters all show has no hint.
+    #[test]
+    fn letters_the_font_lacks_are_named_in_a_live_region() {
+        use egui_kittest::kittest::{NodeT, Queryable};
+        let (app, mut ed) = preview_app();
+        ed.lacking = (ed.text.clone(), "қș".to_string());
+        let mut h = egui_kittest::Harness::builder().with_size(vec2(600.0, 300.0)).build_ui_state(
+            |ui, (app, ed): &mut (crate::PdfCraftApp, LineEditor)| {
+                let doc = app.session.get(app.views[0].id).unwrap();
+                show_lacking_letters(ui, doc, ed, Rect::from_min_size(Pos2::new(20.0, 20.0), vec2(200.0, 20.0)));
+            },
+            (app, ed),
+        );
+        h.run_steps(2);
+        let hint = h.get_by_role(egui::accesskit::Role::Label);
+        assert_eq!(hint.accesskit_node().live(), egui::accesskit::Live::Polite);
+        let said = hint.accesskit_node().value().unwrap_or_default();
+        assert!(said.contains('қ') && said.contains('ș'), "the letters are named: {said}");
+        // Text the fonts can show: nothing is said.
+        h.state_mut().1.lacking = (h.state().1.text.clone(), String::new());
+        h.run_steps(2);
+        assert!(h.query_by_role(egui::accesskit::Role::Label).is_none());
+        // A font picked in Format text is the person's choice of stand-in: the hint goes.
+        h.state_mut().1.lacking = (h.state().1.text.clone(), "қ".to_string());
+        h.run_steps(2);
+        assert!(h.query_by_role(egui::accesskit::Role::Label).is_some());
+        h.state_mut().1.family_chosen = true;
+        h.run_steps(2);
+        assert!(h.query_by_role(egui::accesskit::Role::Label).is_none());
+    }
+
+    /// The warning reads on a light fill and on a dark one, whatever the theme's warning colour is.
+    #[test]
+    fn the_missing_letters_warning_reads_in_both_themes() {
+        for visuals in [egui::Visuals::light(), egui::Visuals::dark()] {
+            let fill = visuals.window_fill();
+            let text = readable_text(visuals.warn_fg_color, fill, visuals.strong_text_color());
+            assert!(layout::contrast(text, fill) >= 4.5, "{text:?} on {fill:?}");
         }
     }
 
@@ -2206,6 +2307,7 @@ mod tests {
             extras: Extras { line_spacing: 1.33, underline: true, ..Default::default() },
             extras0: Extras::default(),
             rise: Vec::new(),
+            lacking: (String::new(), String::new()),
             history: TypingHistory::new(Typed::of("Paragraph text".into(), None, Vec::new())),
         };
         let style = ed.style();

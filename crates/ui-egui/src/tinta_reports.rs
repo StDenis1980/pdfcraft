@@ -8,7 +8,8 @@
 //! report.tintaoffice.com); without hooks (upstream builds, tests, the web) nothing asks or sends.
 
 use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Props as _, Show as _};
+use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use craft::ui::dialog::BlockingOverlay;
 use egui::{RichText, Ui};
 
 use crate::PdfCraftApp;
@@ -111,28 +112,39 @@ pub(crate) const FORGET: &str = "Delete my reports from the server";
 pub(crate) const PENDING: &str = "Deletion requested: it completes the next time the app is online.";
 pub(crate) const FOLDER: &str = "Open the reports folder";
 
-/// The question, over everything, until it is answered once.
-pub(crate) fn first_start(app: &mut PdfCraftApp, ctx: &egui::Context) {
+/// The question, over everything, until it is answered once. It is a framework modal layer, so the
+/// window below takes no keys or shortcuts while it is up, as under any dialog.
+pub(crate) fn first_start(app: &mut PdfCraftApp, ui: &mut Ui) {
     if app.tinta_hooks.is_none() || app.tinta_reports.consent.is_some() {
         return;
     }
-    egui::Modal::new(egui::Id::unique("tinta-error-reports")).show(ctx, |ui| {
-        ui.set_max_width(460.0);
-        ui.label(RichText::new(tl!(TITLE)).strong().size(17.0));
-        ui.add_space(8.0);
-        ui.label(tl!(WHAT));
-        ui.add_space(6.0);
-        ui.label(RichText::new(tl!(RIGHTS)).small().weak());
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            if ui.button(tl!(YES)).clicked() {
-                app.tinta_reports.consent = Some(true);
-            }
-            if ui.button(tl!(NO)).clicked() {
-                app.tinta_reports.consent = Some(false);
-            }
+    let mut open = true;
+    BlockingOverlay::new(tl!(TITLE).to_string())
+        .scrim(true)
+        .card(true)
+        .cursor(craft::behavior::CursorIcon::Default)
+        .opened(Bind::bound(&mut open))
+        .show(ui, |ui, _| {
+            ui.set_max_width(460.0);
+            ui.label(RichText::new(tl!(TITLE)).strong().size(17.0));
+            ui.add_space(8.0);
+            ui.label(tl!(WHAT));
+            ui.add_space(6.0);
+            ui.label(RichText::new(tl!(RIGHTS)).small().weak());
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                // The answer is written at once: the preferences are otherwise saved every half minute and
+                // on exit, so an answer given just before a crash was lost and the question came back.
+                if ui.button(tl!(YES)).clicked() {
+                    app.tinta_reports.consent = Some(true);
+                    app.save_settings();
+                }
+                if ui.button(tl!(NO)).clicked() {
+                    app.tinta_reports.consent = Some(false);
+                    app.save_settings();
+                }
+            });
         });
-    });
 }
 
 /// The section in Preferences.
@@ -141,6 +153,7 @@ pub(crate) fn preferences_section(ui: &mut Ui, app: &mut PdfCraftApp) {
     let mut on = app.tinta_reports.consent == Some(true);
     if Checkbox::new(Bind::bound(&mut on)).label(tl!(CHECKBOX)).show(ui).events.committed().is_some() {
         app.tinta_reports.consent = Some(on);
+        app.save_settings();
     }
     ui.label(RichText::new(tl!(WHAT)).small().weak());
     ui.label(RichText::new(tl!(RIGHTS)).small().weak());
@@ -166,7 +179,7 @@ pub(crate) fn preferences_section(ui: &mut Ui, app: &mut PdfCraftApp) {
 pub(crate) const STRINGS: [&str; 11] = [TITLE, WHAT, RIGHTS, YES, NO, SECTION, CHECKBOX, ID, FORGET, PENDING, FOLDER];
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use egui_kittest::kittest::Queryable;
 
     use super::*;
@@ -181,7 +194,7 @@ mod tests {
                 if preferences {
                     preferences_section(ui, app);
                 } else {
-                    first_start(app, &ui.ctx().clone());
+                    first_start(app, ui);
                 }
             },
             app,
@@ -192,18 +205,116 @@ mod tests {
         h
     }
 
+    /// A document with many pages and the key that turns the page, for the tests that put a window
+    /// over it.
+    pub(crate) fn page_turning_harness() -> egui_kittest::Harness<'static, PdfCraftApp> {
+        use pdfcraft_engine::Session;
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|cc| {
+            PdfCraftApp::install_runtime(&cc.egui_ctx);
+            let mut app = PdfCraftApp::for_unit_tests();
+            app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+            let text = (0..400).map(|i| format!("Line {i}")).collect::<Vec<_>>().join("\n");
+            let pdf = Session::new().create_from_text("t", &text).unwrap().to_vec();
+            app.open_bytes(&egui::Context::default(), "a.pdf", None, pdf).unwrap();
+            app
+        });
+        h.run_steps(6);
+        h
+    }
+
+    /// Presses Ctrl+PageDown and returns the page the first view is on afterwards.
+    pub(crate) fn press_next_page(h: &mut egui_kittest::Harness<'static, PdfCraftApp>) -> usize {
+        let m = egui::Modifiers::COMMAND | egui::Modifiers::CTRL;
+        for pressed in [true, false] {
+            h.input_mut().events.push(egui::Event::Key {
+                key: egui::Key::PageDown,
+                physical_key: Some(egui::Key::PageDown),
+                pressed,
+                repeat: false,
+                modifiers: m,
+            });
+        }
+        h.run_steps(4);
+        h.state().views[0].current()
+    }
+
+    /// While the question is up, keys must not reach the document under it: the mouse is blocked
+    /// by the modal, and the keyboard has to be as well.
+    #[test]
+    fn keys_under_the_question_do_not_turn_the_page() {
+        let mut h = page_turning_harness();
+        let moved = press_next_page(&mut h);
+        assert!(moved > 0, "the key turns the page when nothing is open");
+        h.state_mut().tinta_hooks = Some(hooks());
+        h.run_steps(3);
+        assert!(h.query_all_by_label(TITLE).next().is_some(), "the question is up");
+        assert_eq!(press_next_page(&mut h), moved, "a key turned the page under the question");
+    }
+
+    /// The question is answered from the keyboard: Esc does not dismiss it unanswered, Tab reaches
+    /// the buttons and Enter presses the one with the focus.
+    #[test]
+    fn the_question_is_answered_from_the_keyboard() {
+        let mut app = PdfCraftApp::for_unit_tests();
+        app.tinta_hooks = Some(hooks());
+        let mut h = harness(app, false);
+        let press = |h: &mut egui_kittest::Harness<'static, PdfCraftApp>, key: egui::Key| {
+            for pressed in [true, false] {
+                h.input_mut().events.push(egui::Event::Key {
+                    key,
+                    physical_key: Some(key),
+                    pressed,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            h.run_steps(3);
+        };
+        press(&mut h, egui::Key::Escape);
+        assert!(h.state().tinta_reports.consent.is_none() && h.query_all_by_label(TITLE).next().is_some(), "Esc leaves it unanswered");
+        press(&mut h, egui::Key::Tab);
+        press(&mut h, egui::Key::Enter);
+        assert!(h.state().tinta_reports.consent.is_some(), "Tab then Enter answered it");
+    }
+
     #[test]
     fn the_first_start_asks_once_and_never_without_hooks() {
         let mut app = PdfCraftApp::for_unit_tests();
         app.tinta_hooks = Some(hooks());
         let mut h = harness(app, false);
-        let _ = h.get_by_label(TITLE);
+        assert!(h.query_all_by_label(TITLE).next().is_some(), "the question is up");
         h.get_by_label(YES).click();
         h.run_steps(2);
         assert_eq!(h.state().tinta_reports.consent, Some(true));
         assert!(h.query_by_label(TITLE).is_none());
         let h = harness(PdfCraftApp::for_unit_tests(), false);
         assert!(h.query_by_label(TITLE).is_none());
+    }
+
+    /// The answer reaches the settings file as soon as it is given, not at the next autosave, so a
+    /// crash or a killed process right after "No" does not bring the question back.
+    #[test]
+    fn the_answer_is_written_to_the_settings_file_at_once() {
+        let dir = std::env::temp_dir().join(format!("pdfcraft-report-answer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut app = PdfCraftApp::for_unit_tests();
+        app.tinta_hooks = Some(hooks());
+        let options = craft::settings::OpenOptions::new(craft::settings::Location::Dir(dir.clone()));
+        app.attach_settings(crate::app::settings::Store::open_with(options).0);
+        let mut h = harness(app, false);
+        let on_disk = || {
+            std::fs::read_dir(&dir)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter_map(|e| std::fs::read_to_string(e.path()).ok())
+                .any(|text| text.contains("\"consent\":false") || text.contains("\"consent\": false") || text.contains("consent&quot;:false"))
+        };
+        assert!(!on_disk(), "nothing answered yet");
+        h.get_by_label(NO).click();
+        h.run_steps(2);
+        assert!(on_disk(), "the refusal is in the settings file");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

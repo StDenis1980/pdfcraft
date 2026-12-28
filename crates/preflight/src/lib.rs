@@ -17,9 +17,11 @@
 //! - images: no `Interpolate`, no `Alternates`, no OPI; no PostScript XObjects;
 //! - embedded files: PDF/A-2 only allows embedded PDF/A files; PDF/A-3 needs `AFRelationship`.
 //!
-//! [`convert`] fixes what can be fixed without changing how pages look (XMP, the sRGB output
+//! [`convert`] fixes what can be fixed without changing how pages look (the sRGB output
 //! intent, forbidden actions, annotation flags, Interpolate, NeedAppearances, encryption) and
-//! returns what remains. Fonts that aren't embedded can't be fixed here.
+//! returns what remains. It identifies the file as PDF/A in its XMP only when nothing remains;
+//! otherwise the catalog keeps the metadata it had. Fonts that aren't embedded can't be fixed
+//! here.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -221,6 +223,8 @@ pub const WORDINGS: &[&str] = &[
     "A {} annotation isn't set to print, or is hidden",
     "A {} annotation has no appearance stream",
     "A {} annotation's appearance dictionary has entries other than N",
+    "A button widget's normal appearance is one stream, not a set of states",
+    "An embedded CIDFontType2 font has no CIDToGIDMap entry",
     "An optional content configuration has no name",
     "A {} annotation has additional actions",
     "A form field has additional actions",
@@ -1187,6 +1191,11 @@ fn is_annotation(doc: &Document, dict: &Dict, ty: Option<&[u8]>, subtype: Option
         || (subtype.is_some() && dict.get(b"Rect").is_some_and(|r| doc.resolve(r).as_array().is_some()) && (on_page || dict.get(b"P").is_some()))
 }
 
+/// An annotation's flags, `/F` given directly or by reference: 0 without them.
+fn annotation_flags(doc: &Document, d: &Dict) -> i64 {
+    d.get(b"F").and_then(|f| doc.resolve(f).as_int()).unwrap_or(0)
+}
+
 fn check_annotation(
     doc: &Document,
     dict: &Dict,
@@ -1199,7 +1208,7 @@ fn check_annotation(
         issue("6.3.1", "{} annotations aren't allowed", Some(name), page, true);
         return true;
     }
-    let flags = dict.int(b"F").unwrap_or(0);
+    let flags = annotation_flags(doc, dict);
     if subtype != Some(b"Popup") && (flags & 4 == 0 || flags & (1 | 2 | 32) != 0) {
         issue("6.3.2", "A {} annotation isn't set to print, or is hidden", Some(name.clone()), page, true);
     }
@@ -1226,6 +1235,9 @@ fn check_annotation_appearance(
         .is_some_and(|appearance| appearance.iter().any(|(k, _)| k.as_slice() != b"N"))
     {
         issue("6.3.3", "A {} annotation's appearance dictionary has entries other than N", Some(name.to_owned()), page, true);
+    }
+    if button_appearance_is_a_stream(doc, dict) {
+        issue("6.3.3", "A button widget's normal appearance is one stream, not a set of states", None, page, true);
     }
     let has_appearance = dict
         .get(b"AP")
@@ -1307,6 +1319,14 @@ fn check_font(doc: &Document, d: &Dict, issue: &mut impl FnMut(&'static str, &'s
         .map(|fd| doc.resolve(&fd))
         .and_then(|fd| fd.as_dict().cloned())
         .is_some_and(|fd| fd.get(b"FontFile").is_some() || fd.get(b"FontFile2").is_some() || fd.get(b"FontFile3").is_some());
+    // 6.2.11.3.2: an embedded CIDFontType2 font names how its CIDs map to glyphs.
+    if sub == Some(b"Type0")
+        && embedded
+        && let Some(descendant) = descendant_font(doc, d)
+        && lacks_cid_to_gid_map(doc, &descendant)
+    {
+        issue("6.2.11.3.2", "An embedded CIDFontType2 font has no CIDToGIDMap entry", None, None, true);
+    }
     if !embedded {
         // A font the document doesn't name gets a sentence of its own, rather than the word for
         // "a font" put where a name goes, which read badly even in English.
@@ -1315,6 +1335,66 @@ fn check_font(doc: &Document, d: &Dict, issue: &mut impl FnMut(&'static str, &'s
             None => issue("6.2.11.4", "A font isn't embedded", None, None, false),
         }
     }
+}
+
+/// The first descendant font of a Type 0 font.
+fn descendant_font(doc: &Document, type0: &Dict) -> Option<Dict> {
+    let list = type0.get(b"DescendantFonts").map(|x| doc.resolve(x))?;
+    let first = list.as_array()?.first().cloned()?;
+    doc.resolve(&first).as_dict().cloned()
+}
+
+/// Whether `font` is a CIDFontType2 font with an embedded program and no `/CIDToGIDMap`.
+fn lacks_cid_to_gid_map(doc: &Document, font: &Dict) -> bool {
+    font.name(b"Subtype") == Some(b"CIDFontType2")
+        && font.get(b"CIDToGIDMap").is_none()
+        && font.get(b"FontDescriptor").map(|fd| doc.resolve(fd)).and_then(|fd| fd.as_dict().map(|fd| fd.get(b"FontFile2").is_some())).unwrap_or(false)
+}
+
+/// Fixes the entries of CID fonts that a validator reads against the font program: a CIDFontType2
+/// font that names no `/CIDToGIDMap` gets `/Identity` (what a missing entry means, 9.7.4.2), and a
+/// `/CIDSet` is dropped, which is optional and must be exact if present (6.2.11.4.2) and which
+/// nothing here recomputes. Returns how many of each.
+fn fix_cid_font_entries(doc: &mut Document) -> Result<(usize, usize), pdfcraft_cos::CosError> {
+    let (mut maps, mut sets) = (0, 0);
+    for (r, o) in objects(doc) {
+        let Some(d) = dict_of(&o) else { continue };
+        if lacks_cid_to_gid_map(doc, d) {
+            let mut nd = d.clone();
+            nd.set(b"CIDToGIDMap".to_vec(), Object::name("Identity"));
+            doc.set_existing(r, Object::Dict(nd))?;
+            maps += 1;
+        } else if d.name(b"Subtype") == Some(b"Type0")
+            && let Some(Object::Array(list)) = d.get(b"DescendantFonts")
+            && list.iter().any(|f| matches!(f, Object::Dict(fd) if lacks_cid_to_gid_map(doc, fd)))
+        {
+            // A descendant written inside the array, not as an object of its own.
+            let list: Vec<Object> = list
+                .iter()
+                .map(|f| match f {
+                    Object::Dict(fd) if lacks_cid_to_gid_map(doc, fd) => {
+                        let mut fd = fd.clone();
+                        fd.set(b"CIDToGIDMap".to_vec(), Object::name("Identity"));
+                        maps += 1;
+                        Object::Dict(fd)
+                    }
+                    other => other.clone(),
+                })
+                .collect();
+            let mut nd = d.clone();
+            nd.set(b"DescendantFonts".to_vec(), Object::Array(list));
+            doc.set_existing(r, Object::Dict(nd))?;
+        } else if d.name(b"Type") == Some(b"FontDescriptor")
+            && d.get(b"CIDSet").is_some()
+            && (d.get(b"FontFile2").is_some() || d.get(b"FontFile3").is_some())
+        {
+            let mut nd = d.clone();
+            nd.remove(b"CIDSet");
+            doc.set_existing(r, Object::Dict(nd))?;
+            sets += 1;
+        }
+    }
+    Ok((maps, sets))
 }
 
 fn info(doc: &Document, key: &str) -> Option<String> {
@@ -1495,6 +1575,53 @@ fn page_annot_refs(doc: &Document) -> std::collections::HashSet<ObjRef> {
 }
 
 /// Drops the rollover and down appearances, which PDF/A leaves out.
+/// A field entry of `dict`, or the first of its parents that has it (12.7.4.1).
+fn inherited_field_entry(doc: &Document, dict: &Dict, key: &[u8]) -> Option<Object> {
+    let mut current = dict.clone();
+    for _ in 0..32 {
+        if let Some(v) = current.get(key) {
+            return Some((*doc.resolve(v)).clone());
+        }
+        let parent = current.get(b"Parent").map(|p| doc.resolve(p))?;
+        current = parent.as_dict()?.clone();
+    }
+    None
+}
+
+/// 6.3.3: a button widget (check box, radio button or push button) shows its states from an
+/// appearance subdictionary; a widget whose `/N` is one stream is what this finds.
+fn button_appearance_is_a_stream(doc: &Document, dict: &Dict) -> bool {
+    dict.name(b"Subtype") == Some(b"Widget")
+        && inherited_field_entry(doc, dict, b"FT").is_some_and(|ft| ft.as_name() == Some(b"Btn"))
+        && dict
+            .get(b"AP")
+            .map(|ap| doc.resolve(ap))
+            .and_then(|ap| ap.as_dict().and_then(|ap| ap.get(b"N").cloned()))
+            .is_some_and(|n| matches!(&*doc.resolve(&n), Object::Stream(_)))
+}
+
+/// Gives a button widget whose `/N` is one stream a subdictionary of states: the stream under the
+/// state it shows now (`/AS`, else the field value, else `Off`), which `/AS` then names.
+fn wrap_button_appearance(doc: &Document, nd: &mut Dict) -> bool {
+    if !button_appearance_is_a_stream(doc, nd) {
+        return false;
+    }
+    let Some(Object::Dict(mut ap)) = nd.get(b"AP").map(|ap| (*doc.resolve(ap)).clone()) else { return false };
+    let Some(n) = ap.get(b"N").cloned() else { return false };
+    let push_button = inherited_field_entry(doc, nd, b"Ff").and_then(|f| f.as_int()).is_some_and(|f| f & (1 << 16) != 0);
+    let current = nd.get(b"AS").map(|a| doc.resolve(a)).and_then(|a| a.as_name().map(<[u8]>::to_vec)).or_else(|| {
+        let value = inherited_field_entry(doc, nd, b"V")?;
+        value.as_name().filter(|v| !push_button && *v != b"Off").map(<[u8]>::to_vec)
+    });
+    let state = current.unwrap_or_else(|| b"Off".to_vec());
+    let mut states = Dict::new();
+    states.set(state.clone(), n);
+    ap.set(b"N".to_vec(), Object::Dict(states));
+    nd.set(b"AP".to_vec(), Object::Dict(ap));
+    nd.set(b"AS".to_vec(), Object::Name(state));
+    true
+}
+
 fn only_normal_appearance(ap: &mut Dict) {
     let others: Vec<Vec<u8>> = ap.iter().filter(|(k, _)| k.as_slice() != b"N").map(|(k, _)| k.to_vec()).collect();
     for k in others {
@@ -1571,8 +1698,9 @@ fn fix_annot_or_field(doc: &Document, nd: &mut Dict, is_annot: bool, sub: Option
         nd.set(b"AP".to_vec(), Object::Dict(ap));
         changed = true;
     }
+    changed |= wrap_button_appearance(doc, nd);
     if is_annot && sub != Some(b"Popup") {
-        let f = nd.int(b"F").unwrap_or(0);
+        let f = annotation_flags(doc, nd);
         let want = (f | 4) & !(1 | 2 | 32);
         if want != f {
             nd.set(b"F".to_vec(), Object::Int(want));
@@ -1622,7 +1750,9 @@ fn convert_direct_page_annots(
     Ok(())
 }
 
-/// Make `doc` conform to `level` as far as possible, then re-check it.
+/// Make `doc` conform to `level` as far as possible, then re-check it. The XMP identification
+/// is kept only when that check finds nothing; otherwise the earlier metadata is put back and
+/// the problems returned are those of the document as left.
 pub fn convert(doc: &mut Document, level: Level) -> Result<Report, pdfcraft_cos::CosError> {
     convert_with(doc, level, None)
 }
@@ -1707,6 +1837,9 @@ pub fn convert_with(doc: &mut Document, level: Level, cmyk: Option<&CmykIntent>)
         cat.set(b"OutputIntents".to_vec(), Object::Array(list));
         fixed.push(format!("Added a CMYK output intent ({})", intent.info));
     }
+    // The catalog's metadata as it was, put back if problems remain: the claim is written only
+    // for a file that then passes the checks (#6845).
+    let earlier_metadata = cat.get(b"Metadata").cloned();
     let x = xmp::packet(doc, level);
     let mut md = Dict::new();
     md.set(b"Type".to_vec(), Object::name("Metadata"));
@@ -1789,10 +1922,13 @@ pub fn convert_with(doc: &mut Document, level: Level, cmyk: Option<&CmykIntent>)
             actions += 1;
         }
     }
+    let (cid_maps, cid_sets) = fix_cid_font_entries(doc)?;
     let named = name_optional_content_configs(doc)?;
     let trimmed = trim_indirect_appearances(doc)?;
     for (n, what) in [
         (named, "named optional content configurations"),
+        (cid_maps, "gave embedded CIDFontType2 fonts a CIDToGIDMap"),
+        (cid_sets, "removed CIDSet entries from embedded fonts"),
         (trimmed, "removed rollover and down appearances"),
         (actions, "removed forbidden or additional actions"),
         (flags, "set annotations to print and show"),
@@ -1804,7 +1940,25 @@ pub fn convert_with(doc: &mut Document, level: Level, cmyk: Option<&CmykIntent>)
             fixed.push(format!("{n}: {what}"));
         }
     }
-    let remaining = verify(doc, level);
+    // Checked with the identification in place, to learn whether the file can carry it.
+    let mut remaining = verify(doc, level);
+    if !remaining.is_empty() {
+        // Archives trust the identification, so a file that doesn't conform must not carry one
+        // this run wrote (#6845): the catalog keeps the metadata it had before.
+        doc.update_dict(root, |c| match earlier_metadata {
+            Some(earlier) => c.set(b"Metadata".to_vec(), earlier),
+            None => {
+                c.remove(b"Metadata");
+            }
+        })?;
+        doc.free(m);
+        let claim = format!("Identified the file as {} in its XMP metadata", level.label());
+        fixed.retain(|f| *f != claim);
+        // The list is taken from the document as it now is, without the identification a failed
+        // conversion takes back, so it names every problem the saved file has. When nothing
+        // remained the document is unchanged and the first check stands.
+        remaining = verify(doc, level);
+    }
     Ok(Report { fixed, remaining })
 }
 

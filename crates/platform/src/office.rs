@@ -130,9 +130,28 @@ fn candidates(app: OfficeApp, exe: Option<&Path>, path: Option<&std::ffi::OsStr>
         if let Some(suite) = dir.parent() {
             out.push(suite.join(app.name()).join(&file));
         }
+        // A macOS bundle (`…/Tinta PDF.app/Contents/MacOS/`): the other apps are bundles in the
+        // folder that holds this one.
+        if let Some(apps) = dir.ends_with("Contents/MacOS").then(|| dir.parent()?.parent()?.parent()).flatten() {
+            out.push(bundle_tool(apps, app, &file));
+        }
     }
     if let Some(path) = path {
         out.extend(std::env::split_paths(path).map(|dir| dir.join(&file)));
+    }
+    out
+}
+
+/// The tool inside the bundle `<apps>/Tinta Texto.app` and its siblings.
+fn bundle_tool(apps: &Path, app: OfficeApp, file: &str) -> PathBuf {
+    apps.join(format!("{}.app", app.name())).join("Contents/MacOS").join(file)
+}
+
+/// The folders macOS apps are installed in: the system one and the user's own.
+fn mac_app_folders(home: Option<&std::ffi::OsStr>) -> Vec<PathBuf> {
+    let mut out = vec![PathBuf::from("/Applications")];
+    if let Some(home) = home {
+        out.push(PathBuf::from(home).join("Applications"));
     }
     out
 }
@@ -144,7 +163,12 @@ pub fn find(app: OfficeApp) -> Option<PathBuf> {
         return Some(p);
     }
     let exe = std::env::current_exe().ok();
-    candidates(app, exe.as_deref(), std::env::var_os("PATH").as_deref()).into_iter().find(|p| p.is_file())
+    let file = tool_file(app);
+    let mut all = candidates(app, exe.as_deref(), std::env::var_os("PATH").as_deref());
+    if cfg!(target_os = "macos") {
+        all.extend(mac_app_folders(std::env::var_os("HOME").as_deref()).iter().map(|apps| bundle_tool(apps, app, &file)));
+    }
+    all.into_iter().find(|p| p.is_file())
 }
 
 /// A folder of our own under the system's temporary folder, removed when dropped.
@@ -263,6 +287,16 @@ mod tests {
             assert_eq!(OfficeApp::for_name(other), None, "{other:?}");
         }
         assert!(all_extensions().contains(&"ppsx"));
+    }
+
+    #[test]
+    fn inside_a_macos_bundle_the_other_apps_are_the_sibling_bundles() {
+        let exe = Path::new("/Applications/Tinta PDF.app/Contents/MacOS/pdfcraft");
+        let found = candidates(OfficeApp::Texto, Some(exe), None);
+        let want = Path::new("/Applications/Tinta Texto.app/Contents/MacOS").join(tool_file(OfficeApp::Texto));
+        assert!(found.contains(&want), "{found:?}");
+        let folders = mac_app_folders(Some(std::ffi::OsStr::new("/Users/a")));
+        assert!(folders.contains(&PathBuf::from("/Users/a/Applications")) && folders.contains(&PathBuf::from("/Applications")));
     }
 
     #[test]

@@ -69,6 +69,11 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; Linux a11y stack via accesskit_unix" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; Linux a11y stack via accesskit_unix" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; Linux a11y stack via accesskit_unix" },
+    # zbus 5.19 stops reading the bus after one message with an unknown header field (fixed only in
+    # zbus 6.9, which `accesskit_unix` 0.24 does not accept). It is the same Linux-only a11y D-Bus
+    # stack as above, and the session bus (dbus-daemon 1.13+) drops such fields before delivery.
+    # Revisit when accesskit_unix moves to zbus 6.
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5 header-field hang; Linux a11y stack via accesskit_unix, needs zbus 6" },
     # chrono is unmaintained (no vulnerability, every version affected, no release to move to).
     # The Rust house rules require time to go through chrono, and craft-libs (craft-pdf,
     # craft-pkcs7, craft-mime, craft-update) depend on it, so a successor is chosen in

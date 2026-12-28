@@ -19,6 +19,8 @@ use pdfcraft_cos::{DecodeBudget, Dict, Document, ObjRef, Object, PdfString};
 mod actions;
 pub mod af;
 pub mod appearance;
+mod dingbats;
+pub use dingbats::dingbats_to_paths;
 mod author;
 mod calc_order;
 pub mod detect;

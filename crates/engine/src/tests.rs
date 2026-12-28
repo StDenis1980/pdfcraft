@@ -894,6 +894,39 @@ fn undo_and_redo_restore_exact_states() {
     assert_eq!(s.get(id).unwrap().info.pages.len(), 4);
 }
 
+/// A step keeps its identity while older steps are dropped past the undo limit and while it moves
+/// between Undo and Redo, unlike its depth in the history (#6655).
+#[test]
+fn a_history_step_keeps_its_identity() {
+    let (mut s, id) = session_with(1);
+    let title = |n: usize| Edit::SetInfo { key: "Title".into(), value: format!("T{n}") };
+    for n in 0..crate::history::MAX_UNDO - 1 {
+        s.apply(id, title(n)).unwrap();
+    }
+    s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+    let doc = s.get(id).unwrap();
+    let (rotate, depth) = (doc.undo_step().unwrap(), doc.undo_depth());
+    assert_eq!(depth, crate::history::MAX_UNDO);
+    // The oldest step goes, so the rotation now sits one place lower.
+    s.apply(id, title(1000)).unwrap();
+    s.undo(id).unwrap();
+    let doc = s.get(id).unwrap();
+    assert_eq!(doc.undo_depth(), depth - 1);
+    assert_eq!((doc.can_undo(), doc.undo_step()), (Some("Rotate page"), Some(rotate)));
+    assert!(doc.holds_step(rotate));
+    s.undo(id).unwrap();
+    assert!(s.get(id).unwrap().holds_step(rotate), "a step to redo is still in the history");
+    assert_ne!(s.get(id).unwrap().undo_step(), Some(rotate));
+    s.redo(id).unwrap();
+    assert_eq!(s.get(id).unwrap().undo_step(), Some(rotate));
+    // The same edit again is another step.
+    s.undo(id).unwrap();
+    s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+    let doc = s.get(id).unwrap();
+    assert_ne!(doc.undo_step(), Some(rotate));
+    assert!(!doc.holds_step(rotate), "a new edit drops the step it replaced");
+}
+
 #[test]
 fn failed_edit_changes_nothing() {
     let (mut s, id) = session_with(2);
@@ -4145,6 +4178,28 @@ fn paint_beside_a_narrow_mark_on_a_large_page_is_not_under_it() {
     let mut s = Session::new();
     let id = s.open("large.pdf", None, Arc::new(page), None).unwrap();
     s.apply(id, Edit::ApplyRedactions { pages: None }).unwrap();
+}
+
+/// On a page a million points wide, the inner part of a long, narrow mark holds no whole pixel of
+/// the page's drawing, and a tile of it at most 4000 pixels long would be finer than the renderer
+/// draws a tile (0.01 pixel a point). Read at the finer scale, its pixels would be taken for the
+/// wrong part of the page: a Type 3 glyph's paint under the mark, 500 points above the glyph's
+/// box, would be missed. The apply is refused and the document is left as it was.
+#[test]
+fn a_mark_too_long_for_a_fine_enough_tile_refuses_the_apply() {
+    let glyph = "100 0 d0 0 5000 100 1000 re f";
+    let font = [
+        "<< /Type /Font /Subtype /Type3 /FontBBox [0 0 100 100] /FontMatrix [0.01 0 0 0.01 0 0] /CharProcs << /a 7 0 R >> /Encoding << /Type /Encoding /Differences [97 /a] >> /FirstChar 97 /LastChar 97 /Widths [100] /Resources << >> >>".to_string(),
+        format!("<< /Length {} >>\nstream\n{glyph}\nendstream", glyph.len()),
+    ];
+    let body = "BT /T3 10 Tf 1000 100 Td (a) Tj ET";
+    let page = page_with_mark([1_000_000.0, 1000.0], "/Font << /T3 6 0 R >>", body, &font, [10.0, 513.0, 900_034.0, 987.0]);
+    let mut s = Session::new();
+    let id = s.open("long.pdf", None, Arc::new(page), None).unwrap();
+    let applied = s.apply(id, Edit::ApplyRedactions { pages: None });
+    let changed = s.get(id).unwrap().dirty;
+    let refused = matches!(applied, Err(EditError::Redact(pdfcraft_redact::RedactError::Unreadable(1) | pdfcraft_redact::RedactError::Residue(_))));
+    assert!(refused && !changed, "the paint under the mark was not caught: {applied:?}, document changed: {changed}");
 }
 
 /// Marks whose inner part lies past the left or top edge of the page as shown, partly or wholly,
@@ -12476,6 +12531,28 @@ fn fonts_added_by_a_content_edit_show_after_refresh_fonts() {
     assert_eq!(format!("{:?}", session.get(id).unwrap().info.fonts), fonts);
 }
 
+/// A font only a form XObject names is listed on demand, after opening and after an edit that
+/// inspects the document again: neither reads the forms, which would read every image too.
+#[test]
+fn fonts_of_form_xobjects_show_after_refresh_fonts() {
+    let pdf = pdfcraft_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /XObject << /Fm 4 0 R >> >> >>")
+        .stream("/Subtype /Form /BBox [0 0 9 9] /Resources << /Font << /F 5 0 R >> >>", "")
+        .obj("<< /Type /Font /Subtype /TrueType /BaseFont /FormSans >>")
+        .build();
+    let mut s = Session::new();
+    let id = s.open("form.pdf", None, Arc::new(pdf), None).unwrap();
+    let names = |s: &Session| s.get(id).unwrap().info.fonts.iter().map(|f| f.name.clone()).collect::<Vec<_>>();
+    assert!(names(&s).is_empty(), "opening does not read the forms");
+    s.refresh_fonts(id);
+    assert_eq!(names(&s), ["FormSans"]);
+    s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+    s.refresh_fonts(id);
+    assert_eq!(names(&s), ["FormSans"], "listed again after an edit");
+}
+
 /// Gap 13: every edit writes a new working file (the original plus one revision). Before the
 /// next one is written, the current one is let go of by the working bytes, the display bytes and
 /// the renderer: on a 1 GiB file, keeping it is a whole extra gigabyte at the peak of each edit.
@@ -13701,6 +13778,7 @@ fn text_blocks_stay_cached_after_an_edit_and_follow_undo_and_redo() {
     assert_eq!(before[0].editor_text, "Page 1");
     let edit = Edit::EditTextBlock { page: 0, block: 0, text: "Edited".into(), style: pdfcraft_edit::BlockStyle::default() };
     session.apply(id, edit).unwrap();
+    assert_eq!(session.get(id).unwrap().can_undo(), Some("Edit text"));
     let edited = blocks(&session);
     assert_eq!(edited[0].editor_text, "Edited");
     assert!(Arc::ptr_eq(&edited, &blocks(&session)), "the edited page is grouped once");
@@ -17839,6 +17917,57 @@ fn imported_bookmarks_undo_in_one_step() {
     assert!(s.get(id).unwrap().info.outline.is_empty());
 }
 
+#[test]
+fn deleting_a_comment_before_a_3d_model_moves_its_listed_position() {
+    let pdf = pdf_of(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Annots [4 0 R 5 0 R 6 0 R] >>",
+            "<< /Type /Annot /Subtype /Square /Rect [10 10 30 30] /C [1 0 0] >>",
+            "<< /Type /Annot /Subtype /3D /Rect [50 50 350 350] /F 2 >>",
+            "<< /Type /Annot /Subtype /3D /Rect [50 50 350 350] >>",
+        ]
+        .map(String::from),
+    );
+    let mut s = Session::new();
+    let id = s.open("models.pdf", None, Arc::new(pdf), None).expect("opens");
+    let indexes = |s: &Session| s.get(id).unwrap().info.annots_3d.iter().map(|a| a.index).collect::<Vec<_>>();
+    // The hidden model is not listed.
+    assert_eq!(indexes(&s), [2]);
+    s.apply(id, Edit::DeleteAnnotation { page: 0, index: 0 }).unwrap();
+    assert_eq!(indexes(&s), [1]);
+    s.undo(id).unwrap();
+    assert_eq!(indexes(&s), [2]);
+}
+
+#[test]
+fn deleting_a_comment_before_a_repeated_3d_model_keeps_the_list_right() {
+    // The model at 6 is listed twice; the inspector counts it once, at position 1.
+    let pdf = pdf_of(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Annots [4 0 R 6 0 R 6 0 R 5 0 R] >>",
+            "<< /Type /Annot /Subtype /Square /Rect [10 10 30 30] /C [1 0 0] >>",
+            "<< /Type /Annot /Subtype /3D /Rect [50 50 350 350] /Contents (second) >>",
+            "<< /Type /Annot /Subtype /3D /Rect [50 50 350 350] /Contents (first) >>",
+        ]
+        .map(String::from),
+    );
+    let mut s = Session::new();
+    let id = s.open("models.pdf", None, Arc::new(pdf), None).expect("opens");
+    let indexes = |s: &Session| s.get(id).unwrap().info.annots_3d.iter().map(|a| a.index).collect::<Vec<_>>();
+    assert_eq!(indexes(&s), [1, 3]);
+    s.apply(id, Edit::DeleteAnnotation { page: 0, index: 0 }).unwrap();
+    assert_eq!(indexes(&s), [0, 2]);
+    s.undo(id).unwrap();
+    assert_eq!(indexes(&s), [1, 3]);
+    // A model is not a comment, so Delete refuses it and the list stays as it was.
+    assert!(s.apply(id, Edit::DeleteAnnotation { page: 0, index: 3 }).is_err());
+    assert_eq!(indexes(&s), [1, 3]);
+}
+
 /// Rejected host writeback must invalidate globals for both synchronous and native completion.
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
@@ -18622,4 +18751,113 @@ fn save_as_pdfa_draws_a_field_that_has_no_appearance() {
     s.apply(id, Edit::ConvertPdfA { level, cmyk: None }).unwrap();
     let issues = s.get(id).unwrap().pdfa_verify(level).unwrap();
     assert!(!issues.iter().any(|i| i.clause == "6.3.3"), "{issues:?}");
+}
+
+/// A page whose only font is a subset of `a` and `b`.
+fn subset_text_pdf() -> Vec<u8> {
+    let content = "BT /F2 10 Tf 72 600 Td (ab) Tj ET";
+    let objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F2 5 0 R >> >> >>".to_string(),
+        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+        "<< /Type /Font /Subtype /TrueType /BaseFont /ABCDEF+Arial /FirstChar 97 /LastChar 99 /Widths [500 520 0] /Encoding /WinAnsiEncoding >>"
+            .to_string(),
+    ];
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offs = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offs.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let x = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for o in offs {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n", objs.len() + 1).as_bytes());
+    out
+}
+
+/// A page of two paragraphs 50 points apart, in Helvetica.
+fn two_paragraph_pdf() -> Vec<u8> {
+    let content = "BT /F1 12 Tf 72 700 Td (First paragraph) Tj ET BT /F1 12 Tf 72 650 Td (Second paragraph) Tj ET";
+    let objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_string(),
+        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_string(),
+    ];
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offs = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offs.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let x = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for o in offs {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n", objs.len() + 1).as_bytes());
+    out
+}
+
+/// A paragraph edited so long that it runs over the next one says so; an edit that stays clear says nothing.
+#[test]
+fn a_paragraph_that_grows_over_the_next_one_says_so() {
+    let mut s = Session::new();
+    let id = s.open("a.pdf", None, Arc::new(two_paragraph_pdf()), None).unwrap();
+    s.apply(
+        id,
+        Edit::EditTextBlock { page: 0, block: 0, text: "First paragraph, a little longer".into(), style: pdfcraft_edit::BlockStyle::default() },
+    )
+    .unwrap();
+    assert!(s.get(id).unwrap().edit_notices.is_empty(), "{:?}", s.get(id).unwrap().edit_notices);
+    let long = "First paragraph that now needs\nmore than one line of its\nown and then a third line\nand a fourth and a fifth\nline too";
+    s.apply(id, Edit::EditTextBlock { page: 0, block: 0, text: long.into(), style: pdfcraft_edit::BlockStyle::default() }).unwrap();
+    assert!(s.get(id).unwrap().edit_notices.contains(&EditNotice::TextOverlap), "{:?}", s.get(id).unwrap().edit_notices);
+}
+
+/// Typing letters a subset font doesn't hold sets those words in another face; the user is told,
+/// and a later edit that needs no other face says nothing.
+#[test]
+fn editing_text_a_subset_cannot_show_says_which_face_stood_in() {
+    let mut s = Session::new();
+    let id = s.open("a.pdf", None, Arc::new(subset_text_pdf()), None).unwrap();
+    s.apply(id, Edit::EditTextLine { page: 0, line: 0, text: "ab ba cab".into() }).unwrap();
+    let notices = &s.get(id).unwrap().edit_notices;
+    assert!(matches!(notices.as_slice(), [EditNotice::SubstitutedFont { .. }]), "{notices:?}");
+    let said = notices[0].to_string();
+    assert!(!said.contains("Type3") && !said.contains("{font}"), "{said}");
+    // Words the subset can show need no other face: nothing is said.
+    let id = s.open("b.pdf", None, Arc::new(subset_text_pdf()), None).unwrap();
+    s.apply(id, Edit::EditTextLine { page: 0, line: 0, text: "ba ab".into() }).unwrap();
+    assert!(s.get(id).unwrap().edit_notices.is_empty());
+}
+
+/// A check box mark drawn in ZapfDingbats has no font program to embed (6.2.11.4), so Save as
+/// PDF/A redraws it as a path, whether the file carries the appearance or the viewer draws it.
+#[test]
+fn save_as_pdfa_redraws_checkbox_marks_without_the_dingbats_font() {
+    let own_appearance = "/Type /XObject /Subtype /Form /BBox [0 0 20 20] /Resources << /Font << /ZaDb 7 0 R >> >>";
+    let pdf = pdfcraft_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 8 0 R] /DA (/ZaDb 0 Tf 0 g) /DR << /Font << /ZaDb 7 0 R >> >> >> >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Annots [5 0 R 8 0 R] >>")
+        .stream("", "q Q")
+        .obj("<< /Type /Annot /Subtype /Widget /FT /Btn /T (a) /V /Yes /AS /Yes /Rect [20 100 40 120] /F 4 /P 3 0 R /AP << /N << /Yes 6 0 R >> >> >>")
+        .stream(own_appearance, "q BT /ZaDb 16 Tf 0 g 2 4 Td (4) Tj ET Q")
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>")
+        .obj("<< /Type /Annot /Subtype /Widget /FT /Btn /T (b) /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /CA (4) >> /Rect [60 100 80 120] /F 4 /P 3 0 R >>")
+        .build();
+    let level = pdfcraft_preflight::Level::A2b;
+    let fonts = |s: &Session, id| s.get(id).unwrap().pdfa_verify(level).unwrap().into_iter().filter(|i| i.clause == "6.2.11.4").count();
+    let mut s = Session::new();
+    let id = s.open("f.pdf", None, Arc::new(pdf), None).expect("opens");
+    assert!(fonts(&s, id) > 0, "the dingbats font is not embedded to begin with");
+    s.apply(id, Edit::ConvertPdfA { level, cmyk: None }).unwrap();
+    let left = s.get(id).unwrap().pdfa_verify(level).unwrap();
+    assert!(!left.iter().any(|i| i.clause == "6.2.11.4"), "{left:?}");
 }

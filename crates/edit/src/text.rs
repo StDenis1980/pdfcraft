@@ -25,7 +25,7 @@ use crate::EditError;
 mod regions;
 #[path = "text_session.rs"]
 mod session;
-pub use fallback::strip_subset_tag;
+pub use fallback::{letters_the_fonts_lack, strip_subset_tag};
 use regions::{alignment_frame, existing_gap, group_blocks, is_centred, rewrite_changed_words, rewrite_styled_block, row_sources, source_row_step};
 pub use session::TextSession;
 
@@ -48,7 +48,7 @@ pub use blocks::{
     BlockKey, BlockStyle, RangeStyle, ReadingBlocks, RunSources, TextBlock, block_overlapping, clear_block, reading_blocks, reading_blocks_checked,
     replace_block, text_blocks,
 };
-use blocks::{kept_words, paragraph_separator, row_break};
+use blocks::{kept_words, leans_right, paragraph_separator, row_break};
 pub use editor::{TextEditLayout, TextEditorFont, register_text_font, text_edit_layout, text_editor_fonts};
 use editor::{builtin_thai_choice, layout_draft};
 use fallback::{
@@ -71,7 +71,7 @@ pub(crate) use lines::{
 };
 pub use lines::{MAX_FORM_DEPTH, MAX_FORM_VISITS, glyph_text_lines, glyph_text_lines_with_blank_clips, text_lines};
 use lines::{page_dict, word_lines};
-pub use rewrite::{LineEdit, replace_line, rewrite_block};
+pub use rewrite::{LineEdit, TEXT_OFF_PAGE, replace_line, rewrite_block, word_collisions};
 use rewrite::{coincident_ops, rewrite_block_from};
 pub(crate) use rewrite::{paragraph_ops, reveal_ops, selectable_blocks, show_starts, translate_blocks};
 #[cfg(test)]

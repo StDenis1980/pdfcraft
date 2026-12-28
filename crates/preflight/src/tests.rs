@@ -107,18 +107,102 @@ fn convert_fixes_all_but_fonts() {
     let r = convert(&mut doc, Level::A2b).unwrap();
     assert!(r.fixed.iter().any(|f| f.contains("output intent")), "{:?}", r.fixed);
     let left: Vec<&str> = r.remaining.iter().map(|i| i.message.as_str()).collect();
-    assert_eq!(left, ["The font Helvetica isn't embedded"], "{:#?}", r.remaining);
+    // The report lists the problems of the document as left, which has no XMP either.
+    assert_eq!(left, ["The document has no XMP metadata", "The font Helvetica isn't embedded"], "{:#?}", r.remaining);
     let d = declared(&doc);
-    assert_eq!(d.pdfa, Some((2, "B".into())));
+    // The font still isn't embedded, so the file isn't identified as PDF/A (#6845).
+    assert_eq!(d.pdfa, None);
+    assert!(!r.fixed.iter().any(|f| f.starts_with("Identified")), "{:?}", r.fixed);
     assert_eq!(d.output_intents, ["sRGB IEC61966-2.1"]);
-    // The metadata carries the document information.
+    // The other fixes survive a save; the font and the missing metadata remain.
+    let bytes = pdfcraft_cos::write_full(&doc, &Default::default()).unwrap();
+    let back = Document::open(std::sync::Arc::new(bytes)).unwrap();
+    let left = messages(&verify(&back, Level::A2b)).into_iter().map(str::to_owned).collect::<Vec<_>>();
+    assert_eq!(left, ["The document has no XMP metadata", "The font Helvetica isn't embedded"]);
+}
+
+/// One page drawing with three Times faces, which `fonts` describes from object 5 on.
+fn times_page(fonts: &[&str], catalog_extra: &str) -> Document {
+    let catalog = format!("<< /Type /Catalog /Pages 2 0 R {catalog_extra} >>");
+    let content = "BT /F1 12 Tf 10 10 Td (a) Tj /F2 12 Tf (b) Tj /F3 12 Tf (c) Tj ET";
+    let stream = format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len());
+    let mut objs = vec![
+        catalog.as_str(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+        "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >> >>",
+        stream.as_str(),
+    ];
+    objs.extend_from_slice(fonts);
+    build(&objs, "/Info << /Title (Report) /CreationDate (D:20240105093000Z) >>")
+}
+
+const UNEMBEDDED_TIMES: [&str; 3] = [
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic >>",
+];
+
+/// Issue #6845: a conversion that leaves fonts unembedded doesn't identify the file as PDF/A, so
+/// saving it writes no `pdfaid` claim the file doesn't meet.
+#[test]
+fn convert_writes_no_pdfa_claim_while_fonts_are_not_embedded() {
+    let mut doc = times_page(&UNEMBEDDED_TIMES, "");
+    let r = convert(&mut doc, Level::A2b).unwrap();
+    // Three unembedded fonts, and no XMP: the file as left is not identified.
+    let fonts: Vec<_> = r.remaining.iter().filter(|i| i.clause == "6.2.11.4").collect();
+    assert_eq!(fonts.len(), 3, "{:#?}", r.remaining);
+    assert!(fonts.iter().all(|i| !i.fixable), "{:#?}", r.remaining);
+    assert!(r.remaining.iter().any(|i| i.clause == "6.6.2.1"), "{:#?}", r.remaining);
+    assert_eq!(r.remaining.len(), 4, "{:#?}", r.remaining);
+    assert_eq!(declared(&doc).pdfa, None);
+    assert!(!r.fixed.iter().any(|f| f.starts_with("Identified")), "{:?}", r.fixed);
+    let bytes = pdfcraft_cos::write_full(&doc, &Default::default()).unwrap();
+    assert!(!bytes.windows(7).any(|w| w == b"pdfaid:"), "the saved file declares PDF/A");
+    let back = Document::open(std::sync::Arc::new(bytes)).unwrap();
+    assert_eq!(declared(&back).pdfa, None);
+    assert!(verify(&back, Level::A2b).iter().any(|i| i.clause == "6.6.2.1"));
+}
+
+/// Issue #6845: when problems remain, the catalog keeps the metadata it had (here without a
+/// claim), and a second conversion doesn't leave one either.
+#[test]
+fn convert_keeps_the_earlier_metadata_when_problems_remain() {
+    let packet = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/></x:xmpmeta>";
+    let metadata_obj = format!("<< /Type /Metadata /Subtype /XML /Length {} >>\nstream\n{packet}\nendstream", packet.len());
+    let mut fonts = UNEMBEDDED_TIMES.to_vec();
+    fonts.push(&metadata_obj);
+    let mut doc = times_page(&fonts, "/Metadata 8 0 R");
+    for _ in 0..2 {
+        convert(&mut doc, Level::A2b).unwrap();
+        let root = doc.root().unwrap();
+        assert_eq!(doc.get(root).as_dict().and_then(|c| c.get(b"Metadata")).cloned(), Some(Object::Ref(ObjRef::new(8, 0))));
+        assert_eq!(declared(&doc).pdfa, None);
+    }
+}
+
+/// Issue #6845, the control: with its fonts embedded the same page converts and is identified as
+/// PDF/A, its metadata carrying the document information, through a save.
+#[test]
+fn convert_identifies_a_file_whose_fonts_are_embedded() {
+    let fonts = [
+        "<< /Type /Font /Subtype /TrueType /BaseFont /Serif /FontDescriptor 8 0 R >>",
+        "<< /Type /Font /Subtype /TrueType /BaseFont /Serif /FontDescriptor 8 0 R >>",
+        "<< /Type /Font /Subtype /TrueType /BaseFont /Serif /FontDescriptor 8 0 R >>",
+        "<< /Type /FontDescriptor /FontName /Serif /FontFile2 9 0 R >>",
+        "<< /Length1 3 /Length 3 >>\nstream\nttf\nendstream",
+    ];
+    let mut doc = times_page(&fonts, "");
+    let r = convert(&mut doc, Level::A2b).unwrap();
+    assert!(r.remaining.is_empty(), "{:#?}", r.remaining);
+    assert!(r.fixed.iter().any(|f| f == "Identified the file as PDF/A-2b in its XMP metadata"), "{:?}", r.fixed);
+    assert_eq!(declared(&doc).pdfa, Some((2, "B".into())));
     let x = metadata(&doc).unwrap();
     assert_eq!(xmp::value(&x, "dc:title").as_deref(), Some("Report"));
     assert_eq!(xmp::value(&x, "xmp:CreateDate").as_deref(), Some("2024-01-05T09:30:00Z"));
-    // It survives a save.
     let bytes = pdfcraft_cos::write_full(&doc, &Default::default()).unwrap();
     let back = Document::open(std::sync::Arc::new(bytes)).unwrap();
-    assert_eq!(verify(&back, Level::A2b).len(), 1);
+    assert_eq!(declared(&back).pdfa, Some((2, "B".into())));
+    assert!(verify(&back, Level::A2b).is_empty());
 }
 
 #[test]
@@ -172,7 +256,8 @@ fn convert_does_not_give_cmyk_documents_an_srgb_output_intent() {
     let left = messages(&r.remaining);
     assert!(left.contains(&"Device colour is used, but there is no PDF/A output intent"), "{left:#?}");
     assert!(left.contains(&"DeviceCMYK is used: it needs a CMYK output intent (not added automatically)"), "{left:#?}");
-    assert!(r.remaining.iter().all(|i| !i.fixable));
+    // The only fixable problem is the identification the failed conversion didn't write.
+    assert!(r.remaining.iter().all(|i| !i.fixable || i.clause == "6.6.2.1"), "{:#?}", r.remaining);
 }
 
 /// Given a CMYK profile, convert adds it as the output intent, and the problems about CMYK and
@@ -2614,4 +2699,87 @@ fn appearance_extras_and_unnamed_optional_content_configurations_are_found_and_f
     convert(&mut doc, Level::A2b).unwrap();
     let left = verify(&doc, Level::A2b);
     assert!(!left.iter().any(|i| i.clause == "6.3.3" || i.clause == "6.9"), "{left:#?}");
+}
+
+/// 6.3.3: a button widget (check box, radio button, push button) whose normal appearance is one
+/// stream is reported, and converting gives it a set of states naming what it shows now, so it
+/// still draws the same stream. The field type may come from the parent field.
+#[test]
+fn a_button_widget_with_one_appearance_stream_gets_a_set_of_states() {
+    let mut doc = build(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 6 0 R] >> >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+            "<< /Type /Page /Parent 2 0 R /Annots [4 0 R 7 0 R] >>",
+            // A check box with a value and no /AS; a push button below a parent that holds the type.
+            "<< /Type /Annot /Subtype /Widget /FT /Btn /T (box) /V /Yes /Rect [10 10 30 30] /F 4 /AP << /N 8 0 R >> >>",
+            "<< /FT /Btn /Ff 65536 /Kids [7 0 R] >>",
+            "<< /FT /Tx /T (text) /V (x) /Rect [10 50 90 70] /F 4 /Subtype /Widget /AP << /N 8 0 R >> >>",
+            "<< /Type /Annot /Subtype /Widget /Parent 5 0 R /T (push) /Rect [60 10 90 30] /F 4 /AP << /N 8 0 R >> >>",
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length 0 >>\nstream\n\nendstream",
+        ],
+        "",
+    );
+    let wording = "normal appearance is one stream";
+    let found = verify(&doc, Level::A2b);
+    let stream_ones: Vec<_> = found.iter().filter(|i| i.message.contains(wording)).collect();
+    assert_eq!(stream_ones.len(), 1, "one message per kind of problem: {found:#?}");
+    assert!(stream_ones.iter().all(|i| i.clause == "6.3.3" && i.fixable));
+    convert(&mut doc, Level::A2b).unwrap();
+    assert!(!verify(&doc, Level::A2b).iter().any(|i| i.message.contains(wording)));
+    // The check box keeps its stream, under the state its value names, and /AS shows it.
+    let state_of = |at: u32| {
+        let widget = doc.get(ObjRef::new(at, 0));
+        let widget = widget.as_dict().unwrap().clone();
+        let states = widget.get(b"AP").map(|a| doc.resolve(a)).and_then(|a| a.as_dict().and_then(|a| a.get(b"N").cloned())).unwrap();
+        let keys: Vec<Vec<u8>> = doc.resolve(&states).as_dict().unwrap().iter().map(|(k, _)| k.clone()).collect();
+        (keys, widget.name(b"AS").map(<[u8]>::to_vec))
+    };
+    assert_eq!(state_of(4), (vec![b"Yes".to_vec()], Some(b"Yes".to_vec())));
+    assert_eq!(state_of(7), (vec![b"Off".to_vec()], Some(b"Off".to_vec())));
+}
+
+/// 6.2.11.3.2 and 6.2.11.4.2: an embedded CIDFontType2 font with no `/CIDToGIDMap` is reported and
+/// given `/Identity`, whether its dictionary is an object or written inside `/DescendantFonts`; a
+/// `/CIDSet` an embedded program might not agree with is dropped. Fonts that are not embedded, or
+/// not Type 2, are left as they were.
+#[test]
+fn cid_fonts_get_a_glyph_map_and_lose_their_glyph_set() {
+    let program = "<< /Length 0 >>\nstream\n\nendstream";
+    let mut doc = build(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [10 0 R] /Count 1 /MediaBox [0 0 100 100] >>",
+            // 3: a font whose descendant is an object; 4: its descendant; 5: its descriptor.
+            "<< /Type /Font /Subtype /Type0 /BaseFont /A /Encoding /Identity-H /DescendantFonts [4 0 R] >>",
+            "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /A /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 5 0 R >>",
+            "<< /Type /FontDescriptor /FontName /A /Flags 4 /FontFile2 9 0 R /CIDSet 9 0 R >>",
+            // 6: a font whose descendant is written inside the array.
+            "<< /Type /Font /Subtype /Type0 /BaseFont /B /Encoding /Identity-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /B /FontDescriptor 5 0 R >>] >>",
+            // 7: not embedded; 8: Type 0 CID font (CFF).
+            "<< /Type /Font /Subtype /Type0 /BaseFont /C /Encoding /Identity-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /C /FontDescriptor << /Type /FontDescriptor /FontName /C >> >>] >>",
+            "<< /Type /Font /Subtype /Type0 /BaseFont /D /Encoding /Identity-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType0 /BaseFont /D /FontDescriptor 5 0 R >>] >>",
+            program,
+            "<< /Type /Page /Parent 2 0 R /Resources << /Font << /A 3 0 R /B 6 0 R /C 7 0 R /D 8 0 R >> >> >>",
+        ],
+        "",
+    );
+    let wording = "has no CIDToGIDMap entry";
+    let found = verify(&doc, Level::A2b);
+    assert_eq!(found.iter().filter(|i| i.message.contains(wording)).count(), 1, "one message per kind of problem: {found:#?}");
+    assert!(found.iter().filter(|i| i.clause == "6.2.11.3.2").all(|i| i.fixable));
+    let report = convert(&mut doc, Level::A2b).unwrap();
+    assert!(!verify(&doc, Level::A2b).iter().any(|i| i.message.contains(wording)));
+    assert!(report.fixed.iter().any(|f| f.starts_with("2: gave embedded CIDFontType2")), "{:?}", report.fixed);
+    let map_of = |font: &Dict| font.get(b"CIDToGIDMap").and_then(|m| m.as_name().map(<[u8]>::to_vec));
+    let font = |at: u32| doc.get(ObjRef::new(at, 0)).as_dict().unwrap().clone();
+    assert_eq!(map_of(&font(4)), Some(b"Identity".to_vec()));
+    let inner = font(6).get(b"DescendantFonts").and_then(|l| l.as_array().and_then(|l| l.first().cloned())).unwrap();
+    assert_eq!(map_of(inner.as_dict().unwrap()), Some(b"Identity".to_vec()));
+    // Not embedded, or not Type 2: no entry added.
+    for at in [7, 8] {
+        let inner = font(at).get(b"DescendantFonts").and_then(|l| l.as_array().and_then(|l| l.first().cloned())).unwrap();
+        assert_eq!(map_of(inner.as_dict().unwrap()), None, "font {at}");
+    }
+    assert!(font(5).get(b"CIDSet").is_none() && font(5).get(b"FontFile2").is_some(), "the glyph set goes, the program stays");
 }

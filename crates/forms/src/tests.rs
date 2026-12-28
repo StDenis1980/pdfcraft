@@ -401,6 +401,79 @@ fn a_button_caption_is_drawn_in_its_fields_font_size_and_color() {
     assert!(auto.contains("/Helv 14.00 Tf") && auto.contains(" 0 g"), "{auto}");
 }
 
+/// A `/DA` names its font in a string, which keeps the `#xx` escapes a name in a dictionary
+/// loses: `/F#20x_1` is the `/DR` font `F x_1`, the name an import renames a font to when the one
+/// it wanted is taken (#7279). The appearance is drawn in that font, its resource named `F x_1`
+/// and its content writing the name escaped, so a viewer finds it.
+#[test]
+fn a_da_font_name_written_with_escapes_is_the_font_the_dr_lists() {
+    let objs: Vec<String> = vec![
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm 4 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>".into(),
+        "<< /Type /Page /Parent 2 0 R /Annots [6 0 R] >>".into(),
+        "<< /Fields [6 0 R] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 5 0 R /F#20x_1 7 0 R >> >> >>".into(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (renamed) /V (abc) /DA (/F#20x_1 12 Tf 0 g) /Rect [50 700 250 720] /P 3 0 R >>".into(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>".into(),
+    ];
+    let mut doc = document(&objs);
+    redraw_field(&mut doc, "renamed").unwrap();
+    let all = fields(&doc);
+    let w = &field(&all, "renamed").widgets[0];
+    let (font, shown) = appearance_text(&doc, w, b"F x_1");
+    assert_eq!(font.as_dict().and_then(|f| f.name(b"BaseFont")), Some(&b"Courier"[..]), "the /DR font, not Helvetica");
+    assert_eq!(shown, [b"abc".to_vec()]);
+    let drawn = ap(&doc, w);
+    assert!(drawn.contains("/F#20x_1 12 Tf"), "the content names the font escaped: {drawn}");
+}
+
+/// A `/DA` font name whose `#xx` escapes decode to non-UTF-8 bytes (`/A#FF` -> `b"A\xFF"`) still
+/// matches the `/DR` dictionary key through value edits, size-only edits, and button redraws.
+#[test]
+fn a_non_utf8_da_font_name_survives_value_and_size_edits() {
+    let objs: Vec<String> = vec![
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm 4 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>".into(),
+        "<< /Type /Page /Parent 2 0 R /Annots [6 0 R 7 0 R] >>".into(),
+        "<< /Fields [6 0 R 7 0 R] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 5 0 R /A#FF 8 0 R >> >> >>".into(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (raw) /V (abc) /DA (/A#FF 12 Tf 0 g) /Rect [50 700 250 720] /P 3 0 R >>".into(),
+        "<< /Type /Annot /Subtype /Widget /FT /Btn /T (btn) /Ff 65536 /DA (/A#FF 9 Tf 0 g) /MK << /CA (Go) >> /Rect [50 650 140 670] /P 3 0 R >>"
+            .into(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>".into(),
+    ];
+    let mut doc = document(&objs);
+    set_value(&mut doc, "raw", &FieldValue::Text("hello".into())).unwrap();
+    let all = fields(&doc);
+    let w = &field(&all, "raw").widgets[0];
+    let (font, shown) = appearance_text(&doc, w, b"A\xff");
+    assert_eq!(font.as_dict().and_then(|f| f.name(b"BaseFont")), Some(&b"Courier"[..]));
+    assert_eq!(shown, [b"hello".to_vec()]);
+    let drawn = ap(&doc, w);
+    assert!(drawn.contains("/A#FF 12 Tf"), "the content names the font escaped: {drawn}");
+
+    set_props(&mut doc, "raw", &FieldProps { font_size: Some(14.0), ..Default::default() }).unwrap();
+    let doc_reopened = reopen(&doc);
+    let all = fields(&doc_reopened);
+    let f = field(&all, "raw");
+    assert_eq!(f.da, "/A#FF 14 Tf 0 g");
+    let w = &f.widgets[0];
+    let (font, shown) = appearance_text(&doc_reopened, w, b"A\xff");
+    assert_eq!(font.as_dict().and_then(|f| f.name(b"BaseFont")), Some(&b"Courier"[..]));
+    assert_eq!(shown, [b"hello".to_vec()]);
+    let drawn = ap(&doc_reopened, w);
+    assert!(drawn.contains("/A#FF 14 Tf"), "the content names the font escaped: {drawn}");
+
+    redraw_field(&mut doc, "btn").unwrap();
+    let all = fields(&doc);
+    let btn_w = &field(&all, "btn").widgets[0];
+    let (font, shown) = appearance_text(&doc, btn_w, b"A\xff");
+    assert_eq!(font.as_dict().and_then(|f| f.name(b"BaseFont")), Some(&b"Courier"[..]));
+    assert_eq!(shown, [b"Go".to_vec()]);
+    let drawn = ap(&doc, btn_w);
+    assert!(drawn.contains("/A#FF 9.00 Tf"), "the button content names the font escaped: {drawn}");
+}
+
 /// A button caption in a font whose UCS-2 CMap holds 签 is not reported; once `set_props` adds a
 /// character beyond U+FFFF, the caption is still drawn in that font and `undrawn_fields` reports
 /// the character.
@@ -8895,4 +8968,40 @@ fn properties_alignment_moves_the_text_of_a_kid_widget_with_its_own_alignment() 
     let doc = reopen(&doc);
     let right = text_x(&doc);
     assert!(right > left + 50.0, "right alignment moves the text to the right of the 100 pt widget: {left} -> {right}");
+}
+
+/// A check mark shown as ZapfDingbats text becomes a filled path inside the box, and the stream no
+/// longer names the font; a stream showing a character the redraw has no shape for keeps its text.
+#[test]
+fn dingbat_marks_become_paths_and_other_characters_stay_text() {
+    let widget = |content: &str| {
+        document(&[
+            "<< /Type /Catalog /Pages 2 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Annots [4 0 R] >>".into(),
+            "<< /Type /Annot /Subtype /Widget /FT /Btn /Rect [10 10 30 30] /P 3 0 R /AP << /N << /Yes 5 0 R >> >> >>".into(),
+            format!(
+                "<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Resources << /Font << /ZaDb 6 0 R >> >> /Length {} >>\nstream\n{content}\nendstream",
+                content.len()
+            ),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>".into(),
+        ])
+    };
+    let stream_of = |doc: &Document| match &*doc.get(pdfcraft_cos::ObjRef::new(5, 0)) {
+        Object::Stream(s) => (String::from_utf8_lossy(&s.decoded_within(1 << 20).unwrap()).into_owned(), s.dict.clone()),
+        other => panic!("{other:?}"),
+    };
+    let mut doc = widget("q BT /ZaDb 16 Tf 0 g 2 4 Td (4) Tj ET Q");
+    assert_eq!(crate::dingbats_to_paths(&mut doc), 1);
+    let (content, dict) = stream_of(&doc);
+    assert!(content.contains("\nf\n") && !content.contains("Tj") && !content.contains("ZaDb"), "{content}");
+    let fonts = dict.get(b"Resources").and_then(|r| r.as_dict()).and_then(|r| r.get(b"Font"));
+    assert!(fonts.is_none(), "the font is dropped from the resources: {fonts:?}");
+    // Every point of the mark lies inside the 20 pt box, at the size and position the text had.
+    let numbers: Vec<f64> = content.split_whitespace().filter_map(|t| t.parse().ok()).collect();
+    assert!(!numbers.is_empty() && numbers.iter().all(|v| (0.0..=20.0).contains(v)), "{numbers:?}");
+    // A character with no shape here is left as text, and the font stays.
+    let mut doc = widget("BT /ZaDb 16 Tf 2 4 Td (a) Tj ET");
+    assert_eq!(crate::dingbats_to_paths(&mut doc), 0);
+    assert!(stream_of(&doc).0.contains("Tj"));
 }

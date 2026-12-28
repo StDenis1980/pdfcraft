@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use craft::ui::contract::{Bind, ShowContainer as _};
+use craft::ui::dialog::BlockingOverlay;
 use egui::{Align, Color32, CornerRadius, FontId, Frame, Id, Layout, Margin, RichText, Sense, Stroke, pos2, vec2};
 
 /// The release this list describes. A later release's list opens by itself once again.
@@ -25,6 +27,8 @@ const APP: &str = "Tinta PDF";
 const MAX_WIDTH: f32 = 520.0;
 /// The list scrolls past this share of the window's height.
 const MAX_HEIGHT_SHARE: f32 = 0.6;
+/// Room the header, the list's margins and the Close row take, and some air round the window.
+const CHROME_HEIGHT: f32 = 340.0;
 /// The app's colour (its icon's), light and dark: the badge, the numbers and Close.
 const ACCENT: [Color32; 2] = [Color32::from_rgb(0xA8, 0x35, 0x2A), Color32::from_rgb(0xE5, 0x7A, 0x6C)];
 
@@ -70,14 +74,15 @@ pub fn remember(settings: &Path) -> bool {
 }
 
 /// Each frame, after the window's own dialogs: opens what was asked for and draws the window.
-pub fn show(ctx: &egui::Context, lang: &str) {
+pub fn show(ui: &mut egui::Ui, lang: &str) {
+    let ctx = ui.ctx().clone();
     if REQUESTED.swap(false, Ordering::Relaxed) {
-        open(ctx);
+        open(&ctx);
         if let Some(Some(dir)) = ENABLED.get() {
             let _ = remember(dir);
         }
     }
-    draw(ctx, lang);
+    draw(ui, lang);
 }
 
 fn id() -> Id {
@@ -98,11 +103,13 @@ pub fn is_open(ctx: &egui::Context) -> bool {
 /// changes as a numbered list that scrolls when long, and Close in the app's colour. The colours
 /// are Tinta Office's own, light or dark as the window is, so the window looks the same whichever
 /// look the app has.
-pub fn draw(ctx: &egui::Context, lang: &str) {
-    draw_with(ctx, lang, ACCENT[usize::from(ctx.global_style().visuals.dark_mode)]);
+pub fn draw(ui: &mut egui::Ui, lang: &str) {
+    let dark = usize::from(ui.ctx().global_style().visuals.dark_mode);
+    draw_with(ui, lang, ACCENT[dark]);
 }
 
-fn draw_with(ctx: &egui::Context, lang: &str, accent: Color32) {
+fn draw_with(ui: &mut egui::Ui, lang: &str, accent: Color32) {
+    let ctx = ui.ctx().clone();
     // `true` until Close has taken the focus once.
     let Some(focus) = ctx.data(|d| d.get_temp::<bool>(id())) else {
         return;
@@ -112,59 +119,79 @@ fn draw_with(ctx: &egui::Context, lang: &str, accent: Color32) {
     let list = list(lang);
     let screen = ctx.content_rect();
     let width = MAX_WIDTH.min(screen.width() - 48.0).max(260.0);
-    let max_height = (screen.height() * MAX_HEIGHT_SHARE).max(160.0);
+    // The list scrolls; the header and the Close row around it need room too, so a low window shrinks the list.
+    let max_height = (screen.height() * MAX_HEIGHT_SHARE).min(screen.height() - CHROME_HEIGHT).max(60.0);
     let frame = Frame::new()
         .fill(c.card)
         .stroke(Stroke::new(1.0, c.border))
         .corner_radius(CornerRadius::same(RADIUS))
         .shadow(style.visuals.window_shadow)
         .inner_margin(Margin::ZERO);
-    let modal = egui::Modal::new(id().with("modal")).frame(frame).show(ctx, |ui| {
-        ui.set_width(width);
-        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-        let mut close = false;
-        let top = CornerRadius { nw: RADIUS, ne: RADIUS, sw: 0, se: 0 };
-        Frame::new().fill(c.header).corner_radius(top).inner_margin(Margin { left: 24, right: 14, top: 14, bottom: 20 }).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                badge(ui, &c);
-                ui.add_space(10.0);
-                ui.label(RichText::new(APP).size(13.5).color(c.accent_text));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| close |= close_cross(ui, &c, tr(lang, CLOSE)));
-            });
-            ui.add_space(12.0);
-            ui.add(egui::Label::new(RichText::new(tr(lang, TITLE)).size(23.0).color(c.text)).wrap());
-            ui.add_space(10.0);
-            Frame::new().fill(c.pill).corner_radius(CornerRadius::same(10)).inner_margin(Margin::symmetric(10, 4)).show(ui, |ui| {
-                ui.add(egui::Label::new(RichText::new(list.intro).size(12.5).color(c.accent_text)).wrap());
-            });
+    // A framework modal layer without a card: the window's own frame is the card. The window below takes
+    // no keys or shortcuts while it is up, Esc closes it, and Tab stays inside it.
+    let mut close = false;
+    let mut open = true;
+    let shown = BlockingOverlay::new(tr(lang, TITLE).to_string())
+        .scrim(true)
+        .cursor(craft::behavior::CursorIcon::Default)
+        .cancellable(true)
+        .opened(Bind::bound(&mut open))
+        .show(ui, |ui, _| {
+            // The Close button holds the focus, and a focused widget keeps Escape from the layer's own rule.
+            close |= ui.input(|i| i.key_pressed(egui::Key::Escape));
+            close |= frame
+                .show(ui, |ui| {
+                    ui.set_width(width);
+                    ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                    let mut close = false;
+                    let top = CornerRadius { nw: RADIUS, ne: RADIUS, sw: 0, se: 0 };
+                    Frame::new().fill(c.header).corner_radius(top).inner_margin(Margin { left: 24, right: 14, top: 14, bottom: 20 }).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            badge(ui, &c);
+                            ui.add_space(10.0);
+                            ui.label(RichText::new(APP).size(13.5).color(c.accent_text));
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| close |= close_cross(ui, &c, tr(lang, CLOSE)));
+                        });
+                        ui.add_space(12.0);
+                        ui.add(egui::Label::new(RichText::new(tr(lang, TITLE)).size(23.0).color(c.text)).wrap());
+                        ui.add_space(10.0);
+                        Frame::new().fill(c.pill).corner_radius(CornerRadius::same(10)).inner_margin(Margin::symmetric(10, 4)).show(ui, |ui| {
+                            ui.add(egui::Label::new(RichText::new(list.intro).size(12.5).color(c.accent_text)).wrap());
+                        });
+                    });
+                    Frame::new().inner_margin(Margin { left: 24, right: 10, top: 20, bottom: 4 }).show(ui, |ui| {
+                        egui::ScrollArea::vertical().max_height(max_height).auto_shrink([false, true]).show(ui, |ui| {
+                            Frame::new().inner_margin(Margin { left: 0, right: 14, top: 0, bottom: 0 }).show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                for (n, (title, text)) in list.items.iter().enumerate() {
+                                    item(ui, &c, n + 1, title, text);
+                                    ui.add_space(16.0);
+                                }
+                            });
+                        });
+                    });
+                    let line = ui.cursor().top();
+                    ui.painter().hline(ui.max_rect().x_range(), line, Stroke::new(1.0, c.border));
+                    Frame::new().inner_margin(Margin { left: 24, right: 24, top: 14, bottom: 16 }).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        // In a row: a right-to-left layout alone fills all the height there is, and `Align::Center`
+                        // then puts the button in the middle of a layer as tall as the screen's scroll, far below it.
+                        ui.horizontal(|ui| {
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let button = primary(ui, &c, tr(lang, CLOSE));
+                                if focus {
+                                    button.request_focus();
+                                }
+                                close |= button.clicked();
+                            });
+                        });
+                    });
+                    close
+                })
+                .inner;
         });
-        Frame::new().inner_margin(Margin { left: 24, right: 10, top: 20, bottom: 4 }).show(ui, |ui| {
-            egui::ScrollArea::vertical().max_height(max_height).auto_shrink([false, true]).show(ui, |ui| {
-                Frame::new().inner_margin(Margin { left: 0, right: 14, top: 0, bottom: 0 }).show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    for (n, (title, text)) in list.items.iter().enumerate() {
-                        item(ui, &c, n + 1, title, text);
-                        ui.add_space(16.0);
-                    }
-                });
-            });
-        });
-        let line = ui.cursor().top();
-        ui.painter().hline(ui.max_rect().x_range(), line, Stroke::new(1.0, c.border));
-        Frame::new().inner_margin(Margin { left: 24, right: 24, top: 14, bottom: 16 }).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let button = primary(ui, &c, tr(lang, CLOSE));
-                if focus {
-                    button.request_focus();
-                }
-                close |= button.clicked();
-            });
-        });
-        close
-    });
-    if modal.inner || modal.should_close() {
+    if close || !open || shown.output.closed.is_some() {
         ctx.data_mut(|d| d.remove::<bool>(id()));
     } else if focus {
         ctx.data_mut(|d| d.insert_temp(id(), false));
@@ -436,12 +463,12 @@ mod tests {
             events,
             ..Default::default()
         };
-        let mut out = ctx.run_ui(input, |ui| draw(ui.ctx(), lang));
+        // The window is a framework layer: the runtime is installed on the context, as the app's window does.
+        if ctx.cumulative_pass_nr() == 0 {
+            crate::PdfCraftApp::install_runtime(ctx);
+        }
+        let mut out = ctx.run_ui(input, |ui| draw(ui, lang));
         out.textures_delta.clear();
-    }
-
-    fn escape() -> egui::Event {
-        egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE }
     }
 
     fn temp_dir(name: &str) -> PathBuf {
@@ -464,15 +491,24 @@ mod tests {
 
     #[test]
     fn escape_closes_the_window() {
-        let ctx = egui::Context::default();
-        frame(&ctx, vec![], "en");
-        assert!(!is_open(&ctx));
-        open(&ctx);
-        frame(&ctx, vec![], "en");
-        frame(&ctx, vec![], "en");
-        assert!(is_open(&ctx));
-        frame(&ctx, vec![escape()], "en");
-        assert!(!is_open(&ctx));
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1024.0, 768.0)).build_ui_state(|ui, _: &mut ()| draw(ui, "en"), ());
+        crate::PdfCraftApp::install_runtime(&h.ctx);
+        h.run_steps(2);
+        assert!(!is_open(&h.ctx));
+        open(&h.ctx);
+        h.run_steps(3);
+        assert!(is_open(&h.ctx));
+        for pressed in [true, false] {
+            h.input_mut().events.push(egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: Some(egui::Key::Escape),
+                pressed,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            });
+        }
+        h.run_steps(3);
+        assert!(!is_open(&h.ctx));
     }
 
     #[test]
@@ -507,5 +543,35 @@ mod tests {
         }
         assert_ne!(tr("uk", CLOSE), CLOSE);
         assert_eq!(tr("pt-BR", CLOSE), CLOSE);
+    }
+
+    /// The Close button sits inside the window, on screen, below the list.
+    #[test]
+    fn the_close_button_is_on_screen() {
+        use egui_kittest::kittest::Queryable;
+        for size in [egui::vec2(1024.0, 768.0), egui::vec2(1600.0, 1000.0), egui::vec2(800.0, 500.0)] {
+            let mut h = egui_kittest::Harness::builder().with_size(size).build_ui_state(|ui, _: &mut ()| draw(ui, "en"), ());
+            crate::PdfCraftApp::install_runtime(&h.ctx);
+            h.run_steps(2);
+            open(&h.ctx);
+            h.run_steps(4);
+            let close: Vec<_> = h.query_all_by_label("Close").collect();
+            assert!(!close.is_empty(), "a Close control exists at {size:?}");
+            let button = close.iter().map(|n| n.rect()).max_by(|a, b| a.min.y.total_cmp(&b.min.y)).unwrap_or(egui::Rect::NOTHING);
+            assert!(button.max.y <= size.y && button.min.y >= 0.0, "Close is inside the screen at {size:?}: {button:?}");
+        }
+    }
+
+    /// The window is a modal layer: keys do not reach the document under it.
+    #[test]
+    fn keys_under_the_window_do_not_turn_the_page() {
+        use crate::tinta_reports::tests::{page_turning_harness, press_next_page};
+        let mut h = page_turning_harness();
+        let moved = press_next_page(&mut h);
+        assert!(moved > 0, "the key turns the page when nothing is open");
+        open(&h.ctx);
+        h.run_steps(3);
+        assert!(is_open(&h.ctx));
+        assert_eq!(press_next_page(&mut h), moved, "a key turned the page under the window");
     }
 }
