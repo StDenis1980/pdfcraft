@@ -118,33 +118,34 @@ pub(crate) fn first_start(app: &mut PdfCraftApp, ui: &mut Ui) {
     if app.tinta_hooks.is_none() || app.tinta_reports.consent.is_some() {
         return;
     }
+    // The framework's modal layer holds the card, so the window below takes no keys or
+    // shortcuts while the question is up, as under any dialog.
+    let card = crate::tinta_consent_card::Card {
+        lang: crate::i18n::current().code(),
+        app: "Tinta PDF",
+        accent: None,
+        title: tl!(TITLE),
+        yes: tl!(YES),
+        no: tl!(NO),
+        rights: tl!(RIGHTS),
+        log: true,
+    };
+    let mut answer = None;
     let mut open = true;
     BlockingOverlay::new(tl!(TITLE).to_string())
         .scrim(true)
-        .card(true)
+        .card(false)
         .cursor(craft::behavior::CursorIcon::Default)
         .opened(Bind::bound(&mut open))
         .show(ui, |ui, _| {
-            ui.set_max_width(460.0);
-            ui.label(RichText::new(tl!(TITLE)).strong().size(17.0));
-            ui.add_space(8.0);
-            ui.label(tl!(WHAT));
-            ui.add_space(6.0);
-            ui.label(RichText::new(tl!(RIGHTS)).small().weak());
-            ui.add_space(12.0);
-            ui.horizontal(|ui| {
-                // The answer is written at once: the preferences are otherwise saved every half minute and
-                // on exit, so an answer given just before a crash was lost and the question came back.
-                if ui.button(tl!(YES)).clicked() {
-                    app.tinta_reports.consent = Some(true);
-                    app.save_settings();
-                }
-                if ui.button(tl!(NO)).clicked() {
-                    app.tinta_reports.consent = Some(false);
-                    app.save_settings();
-                }
-            });
+            // A bounded height, so the layer centres the card on the screen.
+            ui.set_max_height(ui.ctx().content_rect().height());
+            answer = crate::tinta_consent_card::contents(ui, &card);
         });
+    if let Some(answer) = answer {
+        app.tinta_reports.consent = Some(answer);
+        app.save_settings();
+    }
 }
 
 /// The section in Preferences.
@@ -272,9 +273,14 @@ pub(crate) mod tests {
         };
         press(&mut h, egui::Key::Escape);
         assert!(h.state().tinta_reports.consent.is_none() && h.query_all_by_label(TITLE).next().is_some(), "Esc leaves it unanswered");
+        // The first focus is on the title, which answers nothing: an Enter right after the window
+        // appears neither consents nor refuses.
+        press(&mut h, egui::Key::Enter);
+        assert!(h.state().tinta_reports.consent.is_none(), "Enter at once answers nothing");
+        press(&mut h, egui::Key::Tab);
         press(&mut h, egui::Key::Tab);
         press(&mut h, egui::Key::Enter);
-        assert!(h.state().tinta_reports.consent.is_some(), "Tab then Enter answered it");
+        assert!(h.state().tinta_reports.consent.is_some(), "Tab to a button then Enter answered it");
     }
 
     #[test]
