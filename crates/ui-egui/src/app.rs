@@ -302,6 +302,7 @@ impl PdfCraftApp {
             session,
             status_captions_lang: None,
             views: Vec::new(),
+            pages_panel_pass: 0,
             closed_tabs: Vec::new(),
             tab_groups: Vec::new(),
             next_group_id: 1,
@@ -325,6 +326,7 @@ impl PdfCraftApp {
             last_right: RightPanel::Comments,
             notice_inset: 0.0,
             toolbar_tools_open: true,
+            toolbar_tools_at_start: true,
             toolbar_margin: None,
             toolbar_restored: true,
             place_toolbar: false,
@@ -346,6 +348,7 @@ impl PdfCraftApp {
             theme_preference: craft::theme::ModeChoice::System,
             suite: craft::theme_store::SuiteClient::memory(),
             reading_colors: Default::default(),
+            custom_reading_colors: None,
             show_page_edge_shadows: true,
             show_rulers: false,
             scroll_speed: scroll_speed::ScrollSpeed::default(),
@@ -402,6 +405,8 @@ impl PdfCraftApp {
             save_window_placement: None,
             #[cfg(target_os = "windows")]
             window_frame: None,
+            #[cfg(target_os = "windows")]
+            raise_window: None,
             startup_time: None,
             #[cfg(target_os = "macos")]
             metal_fullscreen: MetalFullscreen::default(),
@@ -491,6 +496,7 @@ impl PdfCraftApp {
             tinta_hooks: None,
             tinta_feedback: Default::default(),
             cert_viewer: None,
+            props_fonts: Default::default(),
             space_audit: Default::default(),
             space_audit_of: None,
             space_audit_pending: Default::default(),
@@ -505,6 +511,8 @@ impl PdfCraftApp {
             custom_stamps: Vec::new(),
             stamp_dialog: None,
             optimize_run: None,
+            reduce_quality: Default::default(),
+            reduce_target: None,
             scan_clean_draft: scan_clean_ui::ScanCleanDraft::default(),
             scan_clean_run: None,
             page_clipboard: None,
@@ -525,10 +533,12 @@ impl PdfCraftApp {
             autosave,
             recovered_paths: Default::default(),
             attachment_zones: Default::default(),
+            attachment_tabs: Default::default(),
             native_menu: None,
             window_menu_bar: Default::default(),
             window_title: String::new(),
             page_title: String::new(),
+            auto_ocr_steps: Vec::new(),
             control: None,
             #[cfg(not(target_arch = "wasm32"))]
             control_server: None,
@@ -552,6 +562,7 @@ impl PdfCraftApp {
             page_scale_doc: None,
             page_scale_shared: None,
             export_draft: Default::default(),
+            export_folders: Default::default(),
             export_status: None,
             signature: None,
             initials: None,
@@ -565,6 +576,7 @@ impl PdfCraftApp {
             redact_search_open: false,
             hidden_draft: None,
             print_draft: PrintDraft::default(),
+            print_preview_pictures: Vec::new(),
             text_style: content_ui::default_style(),
             text_font_page: None,
             edit_more: false,
@@ -655,6 +667,9 @@ impl PdfCraftApp {
             root = root.library_theme(tinta);
         }
         root.sizes = Arc::clone(sizes);
+        if crate::tinta_theme::on() {
+            root.sizes = crate::tinta_theme::app_sizes(sizes);
+        }
         // Windows caption buttons and the free title band keep the normal arrow while remaining draggable.
         #[cfg(windows)]
         root.values.set(craft::ui::contract::MoveBandCursor::Arrow);

@@ -68,6 +68,7 @@ doc_close	changes_document,reads_document
 doc_combine	other_program,reads_disk,writes_disk
 doc_compare	reads_document
 doc_compare_mark	changes_document,reads_document
+doc_compare_overlay	reads_document
 doc_compare_report	reads_document,writes_disk
 doc_convert_colours	changes_document,reads_document
 doc_convert_spots	changes_document,reads_document

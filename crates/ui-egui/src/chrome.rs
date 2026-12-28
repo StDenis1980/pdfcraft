@@ -12,6 +12,7 @@ use craft::ui::runtime::env::WindowKey;
 use craft::ui::runtime::windows::{WindowHit, WindowHost};
 use craft::ui::runtime::{cursor, pointer};
 use craft::ui::shell::{AppShell, Slot, TitleBar};
+use craft::ui::style::SurfaceKind;
 
 use crate::panes::Place;
 use crate::{PdfCraftApp, side_panels};
@@ -128,7 +129,10 @@ fn title_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let mut feedback = std::mem::take(&mut app.tinta_feedback);
     let lang = crate::i18n::current().code();
     let embedded = app.embedded;
+    // The title bar sits a step darker than the menu and tool bars, so the shown tab, on the panel surface,
+    // stands out from the rest and joins the bars under it (#9111, #10264).
     let out = TitleBar::new()
+        .surface(SurfaceKind::Background)
         .trailing(|ui, _| {
             let _ = crate::tinta_feedback::button(ui, &mut feedback, lang);
             // One click to the community, from anywhere in the app (hidden in embedded mode, #2490).
