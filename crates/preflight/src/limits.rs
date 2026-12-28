@@ -56,11 +56,21 @@ pub(crate) struct Exceeded {
     pub(crate) name: bool,
     /// A content stream nests `q` more than [`MAX_Q_DEPTH`] deep.
     pub(crate) q_depth: bool,
+    /// A content stream uses an operator ISO 32000-1 Table 51 doesn't define (PDF/A-2, 6.2.2).
+    pub(crate) undefined_operator: bool,
 }
+
+/// Every operator of ISO 32000-1 Table 51. PDF/A-2 6.2.2 allows no other, even between `BX` and `EX`.
+const OPERATORS: &[&[u8]] = &[
+    b"b", b"B", b"b*", b"B*", b"BDC", b"BI", b"BMC", b"BT", b"BX", b"c", b"cm", b"CS", b"cs", b"d", b"d0", b"d1", b"Do", b"DP", b"EI", b"EMC", b"ET",
+    b"EX", b"f", b"F", b"f*", b"G", b"g", b"gs", b"h", b"i", b"ID", b"j", b"J", b"K", b"k", b"l", b"m", b"M", b"MP", b"n", b"q", b"Q", b"re", b"RG",
+    b"rg", b"ri", b"s", b"S", b"SC", b"sc", b"SCN", b"scn", b"sh", b"T*", b"Tc", b"Td", b"TD", b"Tf", b"Tj", b"TJ", b"TL", b"Tm", b"Tr", b"Ts",
+    b"Tw", b"Tz", b"v", b"w", b"W", b"W*", b"y", b"'", b"\"",
+];
 
 impl Exceeded {
     fn all(self) -> bool {
-        self.int && self.real && self.string && self.name && self.q_depth
+        self.int && self.real && self.string && self.name && self.q_depth && self.undefined_operator
     }
 
     fn name(&mut self, n: &[u8]) {
@@ -105,6 +115,7 @@ impl Exceeded {
                 b"Q" => depth = depth.saturating_sub(1),
                 _ => {}
             }
+            self.undefined_operator |= !OPERATORS.contains(&op.op.as_slice());
             for v in &op.operands {
                 self.value(v, 0);
             }

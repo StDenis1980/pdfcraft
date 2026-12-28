@@ -2783,3 +2783,50 @@ fn cid_fonts_get_a_glyph_map_and_lose_their_glyph_set() {
     }
     assert!(font(5).get(b"CIDSet").is_none() && font(5).get(b"FontFile2").is_some(), "the glyph set goes, the program stays");
 }
+
+/// PDF/A-2 6.2.2: a content stream uses only the operators ISO 32000-1 defines, none between
+/// `BX` and `EX` either; the page here draws with every kind of valid one.
+#[test]
+fn content_with_an_undefined_operator_is_reported_clause_6_2_2() {
+    let found = |content: &str| -> bool {
+        let doc = build(
+            &[
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+                "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>",
+                &format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+            ],
+            "",
+        );
+        verify(&doc, Level::A2b).iter().any(|i| i.clause == "6.2.2")
+    };
+    assert!(!found("q 1 0 0 1 10 10 cm 0 0 50 50 re f* Q BT /F1 12 Tf (a) ' 1 2 (b) \" ET"));
+    assert!(found("q 1 0 0 1 10 10 cm 0 0 50 50 re f Qxz"));
+    assert!(found("BX 0 0 50 50 re frobnicate EX"));
+}
+
+/// PDF/A-2 6.2.11.6: a non-symbolic TrueType font needs MacRomanEncoding or WinAnsiEncoding (or a
+/// dictionary built on one); a symbolic font, or a Type 1 font, is not held to it.
+#[test]
+fn a_nonsymbolic_truetype_font_needs_a_roman_encoding_clause_6_2_11_6() {
+    let found = |subtype: &str, flags: u32, encoding: &str| -> bool {
+        let doc = build(
+            &[
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+                "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> >>",
+                &format!("<< /Type /Font /Subtype /{subtype} /BaseFont /Foo /FontDescriptor 5 0 R {encoding} >>"),
+                &format!("<< /Type /FontDescriptor /FontName /Foo /Flags {flags} /FontFile2 6 0 R >>"),
+                "<< /Length 0 >>\nstream\n\nendstream",
+            ],
+            "",
+        );
+        verify(&doc, Level::A2b).iter().any(|i| i.clause == "6.2.11.6")
+    };
+    assert!(found("TrueType", 32, ""));
+    assert!(found("TrueType", 32, "/Encoding /MacExpertEncoding"));
+    assert!(!found("TrueType", 32, "/Encoding /WinAnsiEncoding"));
+    assert!(!found("TrueType", 32, "/Encoding << /BaseEncoding /MacRomanEncoding >>"));
+    assert!(!found("TrueType", 4, ""));
+    assert!(!found("Type1", 32, ""));
+}
