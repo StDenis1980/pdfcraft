@@ -185,6 +185,10 @@ fn aligning_the_selected_objects_keeps_them_selected_and_undoes_in_one_step() {
     let kept = after.iter().find(|o| o.text.as_deref() == Some("Keep here")).unwrap();
     assert_eq!(kept.rect, before.iter().find(|o| o.text.as_deref() == Some("Keep here")).unwrap().rect, "an unselected object stays");
     h.get_by_label("3 objects selected");
+    if let Ok(path) = std::env::var("PDFCRAFT_ALIGN_SHOT") {
+        let _gpu = crate::gpu();
+        h.render().unwrap().save(path).unwrap();
+    }
     let app = h.state();
     assert_eq!(app.session.get(app.views[0].id).unwrap().can_undo(), Some("Align objects"));
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
