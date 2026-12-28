@@ -35,6 +35,7 @@ mod limits;
 mod spot;
 mod trailer;
 mod transparency;
+mod widths;
 mod xmp;
 mod xmp_extension;
 mod xmp_types;
@@ -216,6 +217,7 @@ pub const WORDINGS: &[&str] = &[
     "Content sets a rendering intent that isn't a name",
     "The form asks viewers to make appearances (NeedAppearances)",
     "A non-symbolic TrueType font has no MacRomanEncoding or WinAnsiEncoding",
+    "A font's glyph widths differ from the embedded font program's",
     "Content uses an operator ISO 32000-1 doesn't define",
     "The form has an XFA part, which PDF/A doesn't allow",
     "The document asks viewers to render it first (NeedsRendering)",
@@ -1139,9 +1141,11 @@ fn check_objects(
     page_of: &impl Fn(ObjRef) -> Option<usize>,
     issue: &mut impl FnMut(&'static str, &'static str, Option<String>, Option<usize>, bool),
 ) {
+    let used = widths::used_codes(doc, objects);
+    let none = std::collections::HashSet::new();
     for (r, o) in objects {
         let Some(d) = dict_of(o) else { continue };
-        check_one_object(doc, level, d, o, drawing.contains(r), page_of(*r), issue);
+        check_one_object(doc, level, d, o, drawing.contains(r).then(|| used.get(r).unwrap_or(&none)), page_of(*r), issue);
     }
     for (i, p) in pdfcraft_model::pages(doc).into_iter().enumerate() {
         if let Some(a) = p.dict.get(b"Annots").map(|a| doc.resolve(a))
@@ -1149,7 +1153,7 @@ fn check_objects(
         {
             for entry in a {
                 if let Object::Dict(d) = entry {
-                    check_one_object(doc, level, d, entry, false, Some(i), issue);
+                    check_one_object(doc, level, d, entry, None, Some(i), issue);
                 }
             }
         }
@@ -1162,7 +1166,8 @@ fn check_one_object(
     level: Level,
     dict: &Dict,
     object: &Object,
-    draws: bool,
+    // `Some` when the object is a font the document draws with, with the codes its text shows.
+    draws: Option<&std::collections::HashSet<u32>>,
     page: Option<usize>,
     issue: &mut impl FnMut(&'static str, &'static str, Option<String>, Option<usize>, bool),
 ) {
@@ -1180,8 +1185,10 @@ fn check_one_object(
         issue("6.5.2", "A form field has additional actions", None, None, true);
     }
     // A Type 0 font's descendant is checked through it.
-    if draws && (ty == Some(b"Font") || dict.get(b"BaseFont").is_some() && subtype.is_some()) {
-        check_font(doc, dict, issue);
+    if let Some(used) = draws
+        && (ty == Some(b"Font") || dict.get(b"BaseFont").is_some() && subtype.is_some())
+    {
+        check_font(doc, dict, used, issue);
     }
     if let Object::Stream(stream) = object {
         check_stream(doc, stream, subtype, issue);
@@ -1317,7 +1324,12 @@ fn check_embedded_file(level: Level, dict: &Dict, issue: &mut impl FnMut(&'stati
     }
 }
 
-fn check_font(doc: &Document, d: &Dict, issue: &mut impl FnMut(&'static str, &'static str, Option<String>, Option<usize>, bool)) {
+fn check_font(
+    doc: &Document,
+    d: &Dict,
+    used: &std::collections::HashSet<u32>,
+    issue: &mut impl FnMut(&'static str, &'static str, Option<String>, Option<usize>, bool),
+) {
     let sub = d.name(b"Subtype");
     if sub == Some(b"Type3") {
         return;
@@ -1350,6 +1362,10 @@ fn check_font(doc: &Document, d: &Dict, issue: &mut impl FnMut(&'static str, &'s
         && lacks_cid_to_gid_map(doc, &descendant)
     {
         issue("6.2.11.3.2", "An embedded CIDFontType2 font has no CIDToGIDMap entry", None, None, true);
+    }
+    // 6.2.11.5: widths in the font dictionary match the font program's.
+    if embedded && widths::widths_disagree(doc, d, used) {
+        issue("6.2.11.5", "A font's glyph widths differ from the embedded font program's", None, None, false);
     }
     if !embedded {
         // A font the document doesn't name gets a sentence of its own, rather than the word for

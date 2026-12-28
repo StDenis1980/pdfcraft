@@ -2830,3 +2830,44 @@ fn a_nonsymbolic_truetype_font_needs_a_roman_encoding_clause_6_2_11_6() {
     assert!(!found("TrueType", 4, ""));
     assert!(!found("Type1", 32, ""));
 }
+
+/// PDF/A-2 6.2.11.5: a simple TrueType font's `/Widths` must agree with the embedded program for the codes it
+/// names, and a width within rounding passes.
+#[test]
+fn widths_that_differ_from_the_font_program_are_reported_clause_6_2_11_5() {
+    use skrifa::{
+        FontRef, MetadataProvider as _,
+        instance::{LocationRef, Size},
+    };
+    let ttf: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
+    let face = FontRef::new(ttf).unwrap();
+    let upem = f64::from(face.metrics(Size::unscaled(), LocationRef::default()).units_per_em);
+    let real = |c: char| {
+        let gid = face.charmap().map(c).unwrap();
+        f64::from(face.glyph_metrics(Size::unscaled(), LocationRef::default()).advance_width(gid).unwrap()) * 1000.0 / upem
+    };
+    let hex: String = ttf.iter().map(|b| format!("{b:02X}")).collect();
+    let found = |widths: [f64; 3]| -> bool {
+        let w = widths.map(|w| format!("{w}")).join(" ");
+        let doc = build(
+            &[
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+                "<< /Type /Page /Parent 2 0 R /Contents 7 0 R /Resources << /Font << /F1 4 0 R >> >> >>",
+                &format!(
+                    "<< /Type /Font /Subtype /TrueType /BaseFont /Inter /FirstChar 65 /LastChar 67 /Widths [{w}] /Encoding /WinAnsiEncoding /FontDescriptor 5 0 R >>"
+                ),
+                "<< /Type /FontDescriptor /FontName /Inter /Flags 32 /FontFile2 6 0 R >>",
+                &format!("<< /Filter /ASCIIHexDecode /Length {} >>\nstream\n{hex}>\nendstream", hex.len() + 1),
+                "<< /Length 0 >>\nstream\nBT /F1 12 Tf (AB) Tj ET\nendstream",
+            ],
+            "",
+        );
+        verify(&doc, Level::A2b).iter().any(|i| i.clause == "6.2.11.5")
+    };
+    let right = [real('A'), real('B'), real('C')];
+    assert!(!found(right), "the program's own widths pass");
+    assert!(!found(right.map(|w| w.round() + 0.4)), "rounding passes");
+    assert!(found([right[0], right[1] + 60.0, right[2]]), "a width that is off is reported");
+    assert!(!found([right[0], right[1], right[2] + 60.0]), "a glyph the text never shows is not judged (C is not drawn)");
+}
