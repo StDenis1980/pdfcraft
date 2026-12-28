@@ -215,6 +215,7 @@ pub const WORDINGS: &[&str] = &[
     "Content sets the rendering intent {}, which isn't a standard one",
     "Content sets a rendering intent that isn't a name",
     "The form asks viewers to make appearances (NeedAppearances)",
+    "Content uses an operator ISO 32000-1 doesn't define",
     "The form has an XFA part, which PDF/A doesn't allow",
     "The document asks viewers to render it first (NeedsRendering)",
     "Some content could not be read for device colour",
@@ -1042,6 +1043,9 @@ fn check_limits(
     }
     if over.name {
         issue("6.1.13", "A name is longer than 127 bytes", None, None, false);
+    }
+    if over.undefined_operator {
+        issue("6.2.2", "Content uses an operator ISO 32000-1 doesn't define", None, None, false);
     }
     if over.q_depth {
         issue("6.1.13", "Content nests graphics states (q) more than 28 deep", None, None, false);
