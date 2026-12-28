@@ -4,7 +4,7 @@
 
 Every asset PdfCraft includes, bundles or uses to build its published material, with its author, source and licence. The policy is in [AGENTS.md](AGENTS.md) §1. The machine-readable list, with the SHA-256 of every asset, is [ATTRIBUTION.toml](ATTRIBUTION.toml). Licence texts are kept beside the assets and summarised in [NOTICE](NOTICE).
 
-## In this repository (153)
+## In this repository (154)
 
 | Asset | Title | Author | Licence | Source | Used for |
 |---|---|---|---|---|---|
@@ -161,6 +161,7 @@ Every asset PdfCraft includes, bundles or uses to build its published material, 
 | `assets/icons/align-start-horizontal.svg` | Lucide icon "align-start-horizontal" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-start-horizontal.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/align-center-horizontal.svg` | Lucide icon "align-center-horizontal" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-center-horizontal.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/align-end-horizontal.svg` | Lucide icon "align-end-horizontal" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-end-horizontal.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/grid-3x3.svg` | Lucide icon "grid-3x3" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/grid-3x3.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
 
 ## Compiled in through dependencies (24)
 

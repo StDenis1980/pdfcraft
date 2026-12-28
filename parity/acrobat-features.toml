@@ -1649,11 +1649,11 @@ title = "Grid and snap to grid"
 area = "B"
 tier = "P2"
 milestone = "M12"
-status = "planned"
-commands = []
+status = "partial"
+commands = ["view.grid"]
 tools = []
-evidence = []
-notes = ""
+evidence = ["crates/ui-egui/tests/it/viewer.rs::grid_toggle_draws_lines_over_the_page"]
+notes = "View ▸ Show/Hide ▸ Grid draws a faint line every inch (every centimetre in metric units) over each page, for the session; no snapping, spacing setting or saved preference yet."
 
 [[feature]]
 id = "view.guides"

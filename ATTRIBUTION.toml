@@ -2413,3 +2413,14 @@ kind = "icon"
 usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
 sha256 = "d42a5c98d1cba82676b65f3ff7553c4f45fe498a1e884d1ada3e3534db1dc231"
 
+[[asset]]
+path = "assets/icons/grid-3x3.svg"
+title = "Lucide icon \"grid-3x3\""
+author = "Lucide Contributors (portions Cole Bemis, Feather)"
+source = "https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/grid-3x3.svg)"
+licence = "ISC AND MIT"
+licence_file = "assets/icons/LICENSE-lucide.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "e849d67e15acdd3ce106179cefdeb087e4a4c9ae04ee82bcdace60dedfed8c6b"
+

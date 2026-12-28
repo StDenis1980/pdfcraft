@@ -1201,6 +1201,8 @@ struct PageBodyCx<'a> {
     today: (i64, u32, u32),
     units: crate::units::Unit,
     shown_boxes: &'a [[Option<[f64; 4]>; 3]],
+    /// The distance in points between grid lines, when the grid is shown.
+    grid: Option<f32>,
     find_marks: &'a [TextMark],
     /// Select All of the document applies ([`DocView::all_text_active`]): every placed page's text is painted selected.
     all_text: bool,
@@ -1772,6 +1774,9 @@ fn page_body(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallbac
         .collect();
     for (page, xf, _) in &tabs {
         crate::shown_boxes::paint_shown(ui.painter(), xf, cx.info, *page, cx.shown_boxes);
+        if let Some(step) = cx.grid {
+            crate::shown_boxes::paint_grid(ui.painter(), xf, cx.info, *page, step);
+        }
     }
     // 5. The overlays.
     page_overlays::PageBackdrop::new(
@@ -2241,6 +2246,7 @@ pub fn document_area_at(app: &mut PdfCraftApp, index: usize, rect: Rect, ui: &mu
         today: app.session.today(),
         units: app.units,
         shown_boxes: &shown_boxes,
+        grid: app.show_grid.then(|| crate::shown_boxes::grid_step(app.units)),
         find_marks: &find_marks,
         all_text,
         table_preview: table_preview.as_ref(),
