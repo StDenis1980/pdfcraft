@@ -485,37 +485,40 @@ impl Automation {
                     }
                     indices.push(k as usize - 1);
                 }
-                // Top-left-origin boxes of what shows: the visible box when cropped or clipped.
-                let boxes: Vec<[f64; 4]> = {
+                // An image is found among the page's selectable objects by where it sits.
+                let targets: Vec<_> = {
                     let doc = self.doc(&a)?;
-                    let info = &doc.info.pages[page];
                     let images = doc.page_images(page);
+                    let objects = doc.editable_objects(page).map_err(failed)?;
+                    let near = |p: [f64; 4], q: [f64; 4]| p.iter().zip(q).all(|(x, y)| (x - y).abs() < 0.01);
                     indices
                         .iter()
                         .map(|&i| {
-                            let rect = images[i].visible_rect.unwrap_or(images[i].rect);
-                            let (u, v) = (info.user_to_view(rect[0] as f32, rect[1] as f32), info.user_to_view(rect[2] as f32, rect[3] as f32));
-                            [u[0].min(v[0]), u[1].min(v[1]), u[0].max(v[0]), u[1].max(v[1])].map(f64::from)
+                            let at = images[i].rect.map(f64::from);
+                            objects
+                                .iter()
+                                .find(|o| {
+                                    matches!(o.target.kind, pdfcraft_engine::ObjectKind::Image | pdfcraft_engine::ObjectKind::Added)
+                                        && near(o.rect, at)
+                                })
+                                .map(|o| o.target)
+                                .ok_or_else(|| failed(format!("image {} can't be selected with other objects", i + 1)))
                         })
-                        .collect()
+                        .collect::<Result<_>>()?
                 };
-                let shifts = crate::align::shifts(&boxes, action).ok_or_else(|| ToolError::InvalidArgs(format!("unknown action {action:?}")))?;
-                let info = self.doc(&a)?.info.pages[page].clone();
-                let mut edits = Vec::new();
-                let mut moved = Vec::new();
-                for ((&index, b), (dx, dy)) in indices.iter().zip(&boxes).zip(&shifts) {
-                    let rect = [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy].map(|v| (v * 100.0).round() / 100.0);
-                    moved.push(json!({"image": index + 1, "rect": rect}));
-                    if dx.abs() < 1e-6 && dy.abs() < 1e-6 {
-                        continue;
-                    }
-                    let change = pdfcraft_engine::ImageEdit::Transform(view_transform_to_user(&info, [1.0, 0.0, 0.0, 1.0, *dx, *dy])?);
-                    edits.push(Edit::EditPageImage { page, index, change });
-                }
-                if edits.is_empty() {
-                    return Err(failed("the images are already in place"));
-                }
-                self.apply(&a, Edit::Batch { label: "Align images".into(), edits })?;
+                let (edit, _) = self.doc(&a)?.align_objects(page, &targets, action).map_err(failed)?;
+                self.apply(&a, edit)?;
+                let list = self.doc(&a)?.page_images(page);
+                let info = &self.doc(&a)?.info.pages[page];
+                let moved: Vec<Value> = indices
+                    .iter()
+                    .filter_map(|&i| {
+                        let rect = list.get(i)?.rect;
+                        let (u, v) = (info.user_to_view(rect[0] as f32, rect[1] as f32), info.user_to_view(rect[2] as f32, rect[3] as f32));
+                        let r = |x: f32| (f64::from(x) * 100.0).round() / 100.0;
+                        Some(json!({"image": i + 1, "rect": [r(u[0].min(v[0])), r(u[1].min(v[1])), r(u[0].max(v[0])), r(u[1].max(v[1]))]}))
+                    })
+                    .collect();
                 json!({"page": page + 1, "images": moved})
             }
             "image_edit" | "image_save" => {

@@ -174,6 +174,20 @@ impl ObjectSelection {
         Edit::MoveObjects { page, objects: self.selected.iter().map(|o| o.target).collect(), offset }
     }
 
+    /// The edit that lines up or spreads the selected objects (see [`pdfcraft_engine::align::shifts`] for the actions).
+    /// The selection follows the objects to their new places.
+    pub(crate) fn align(&mut self, doc: &Document, action: &str) -> Result<Edit, String> {
+        let page = self.page.ok_or("no objects are selected")?;
+        let targets: Vec<ObjectTarget> = self.selected.iter().map(|o| o.target).collect();
+        let (edit, offsets) = doc.align_objects(page, &targets, action)?;
+        let mut expected = self.selected.clone();
+        for (object, offset) in expected.iter_mut().zip(offsets) {
+            object.rect = [object.rect[0] + offset[0], object.rect[1] + offset[1], object.rect[2] + offset[0], object.rect[3] + offset[1]];
+        }
+        self.pending = Some(expected);
+        Ok(edit)
+    }
+
     /// The objects of `page` that can be selected together, as `doc.editable_objects` lists them, or
     /// why they can't be.
     pub(crate) fn inventory(&mut self, doc: &Document, page: usize) -> Result<Vec<EditableObject>, String> {

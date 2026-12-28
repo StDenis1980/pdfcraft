@@ -55,6 +55,8 @@ const ICONS: &[(&str, &[u8])] = &[
     icon!("file-text"),
     icon!("file-x"),
     icon!("files"),
+    icon!("distribute-horizontal"),
+    icon!("distribute-vertical"),
     icon!("filter"),
     icon!("flip-horizontal-2"),
     icon!("flip-vertical-2"),

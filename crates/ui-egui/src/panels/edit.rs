@@ -10,6 +10,7 @@ use craft::ui::layout_components::{Row, Stack};
 use craft::ui::list::{ListRow, RowInk, ThumbAspect};
 use craft::ui::menu::Menu;
 use craft::ui::primitives::IconSpec;
+use craft::ui::runtime::access::{Politeness, announce};
 use craft::ui::runtime::env::Label;
 use craft::ui::sections::{HeaderAction, HeaderStrength, Panel, Section};
 use craft::ui::tile_grid::{CaptionPlace, Tile, TileGrid, TileGroup};
@@ -35,6 +36,7 @@ pub(super) fn edit_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, g: &'static T
     let item = |command: &str| items().find(|i| i.command == command);
     let mut run = None;
     let mut tool = None;
+    let mut align = None;
     // The dock already insets its body. Keep that gutter and give the sections their own vertical gap.
     Stack::new().label(tl!(g.label).to_string()).fill().pad(Pad::Tight).gap(Gap::Section).scroll(Scroll::vertical()).show(ui, |ui, _| {
         // Several objects selected: how many, and how to move them. Acrobat's panel has no idle hint.
@@ -43,6 +45,9 @@ pub(super) fn edit_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, g: &'static T
         if count > 0 {
             Text::new(crate::i18n::trn(crate::i18n::current(), count as u64, "{n} object selected", "{n} objects selected")).show(ui);
             Text::new(tl!("Drag the selection to move it. Esc clears the selection.").to_string()).show(ui);
+        }
+        if count > 1 {
+            align = align_rows(ui, count);
         }
         // Format text at the top while text is selected or being added.
         format_section(app, ui);
@@ -103,6 +108,9 @@ pub(super) fn edit_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, g: &'static T
             }
         });
     });
+    if let Some(action) = align {
+        app.align_selected_objects(ui.ctx(), action);
+    }
     if let Some(id) = tool {
         app.select_tool(ui.ctx(), id);
     }
@@ -474,5 +482,58 @@ impl PdfCraftApp {
             }
         }
         self.views[index].session.line_editor = Some(ed);
+    }
+}
+
+/// The alignment buttons for objects selected together: line them up by an edge or a centre line, and, from three
+/// objects, spread them with equal gaps. The action named is what [`pdfcraft_engine::align::shifts`] takes.
+fn align_rows(ui: &mut egui::Ui, count: usize) -> Option<&'static str> {
+    let mut picked = None;
+    Section::fixed(tl!("Align objects").to_string()).strength(HeaderStrength::Overline).show(ui, |ui, _| {
+        let rows: [&[(&str, &'static str, &str)]; 2] = [
+            &[
+                ("align-start-vertical", "left", tl!("Align left")),
+                ("align-center-vertical", "center", tl!("Align centres horizontally")),
+                ("align-end-vertical", "right", tl!("Align right")),
+                ("align-start-horizontal", "top", tl!("Align top")),
+                ("align-center-horizontal", "middle", tl!("Align centres vertically")),
+                ("align-end-horizontal", "bottom", tl!("Align bottom")),
+            ],
+            &[
+                ("distribute-horizontal", "distribute_horizontal", tl!("Distribute horizontally")),
+                ("distribute-vertical", "distribute_vertical", tl!("Distribute vertically")),
+            ],
+        ];
+        for row in rows {
+            Row::new().show(ui, |ui, _| {
+                for (icon, action, label) in row {
+                    let enabled = count >= if action.starts_with("distribute") { 3 } else { 2 };
+                    if IconButton::new(IconId::new(icon)).label(label.to_string()).enabled(enabled).show(ui).clicked() {
+                        picked = Some(*action);
+                    }
+                }
+            });
+        }
+    });
+    picked
+}
+
+impl PdfCraftApp {
+    /// Line up or spread the objects selected together on the active document, as one undo step.
+    pub(crate) fn align_selected_objects(&mut self, ctx: &egui::Context, action: &'static str) {
+        let Some((i, id)) = self.active_ids() else { return };
+        let Some(doc) = self.session.get(id) else { return };
+        let edit = if doc.allows_modification() {
+            self.views[i].session.objects.align(doc, action)
+        } else {
+            Err(tl!("The document's security settings don't allow this change").to_string())
+        };
+        match edit {
+            Ok(edit) => {
+                announce(ctx, tl!("Objects aligned").to_string(), Politeness::Polite);
+                self.apply_edit(ctx, edit);
+            }
+            Err(e) => self.notify_error(e),
+        }
     }
 }

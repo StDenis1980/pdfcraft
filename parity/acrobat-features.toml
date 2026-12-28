@@ -2268,8 +2268,8 @@ milestone = "M7"
 status = "partial"
 commands = []
 tools = ["images_align"]
-evidence = ["crates/automation/tests/it/automation.rs::aligning_and_spreading_images_is_one_undo_step"]
-notes = "images_align lines up two or more of a page's images by their visible boxes (left, right, top, bottom, centre, middle) or spreads three or more with equal gaps, as one undo step; images only, and no window command or menu entry yet."
+evidence = ["crates/automation/tests/it/automation.rs::aligning_and_spreading_images_is_one_undo_step", "crates/ui-egui/tests/it/object_selection.rs::aligning_the_selected_objects_keeps_them_selected_and_undoes_in_one_step"]
+notes = "Edit panel, with two or more objects selected together (text, pictures, added items): Align left, centres, right, top, middle, bottom, and from three objects Distribute horizontally or vertically, as one undo step with the selection kept; images_align does the same for a page's images. Aligns by each object's own box, not to the page or a key object."
 
 [[feature]]
 id = "edit.vector-edit"
