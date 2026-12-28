@@ -170,7 +170,7 @@ const DISPLAY: &[&str] = &[
     "view.fit_one_page",
 ];
 const THEMES: &[&str] = &["view.theme.system", "view.theme.light", "view.theme.dark"];
-const SHOW_HIDE: &[&str] = &["view.rulers", "view.grid"];
+const SHOW_HIDE: &[&str] = &["view.rulers", "view.grid", "view.snap_to_grid"];
 const PANES: &[&str] = &["view.side_panel", "view.tools_pane", "view.split"];
 const PANE_COMMANDS: &[&str] = &["comment.list", "form.fields", "ui.dock.reset"];
 const MODES: &[&str] = &["view.full_screen", "view.full_screen_with_menu_bar", "view.read_mode", crate::viewer_prefs::TOGGLE];

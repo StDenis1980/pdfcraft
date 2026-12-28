@@ -530,7 +530,16 @@ pub(crate) fn objects_press(session: &mut PageSession, doc: &Document, _info: &D
             let xf = session.page_xform(page, geo)?;
             let (a, b) = (xf.screen_to_view(start.origin), xf.screen_to_view(pos));
             match doc.object_move_offset(page, [f64::from(b.0 - a.0), f64::from(b.1 - a.1)]) {
-                Ok(offset) => Some(session.objects.move_by(page, offset)),
+                Ok(offset) => {
+                    let offset = match (session.grid_snap, doc.info.pages.get(page)) {
+                        (Some(step), Some(info)) => {
+                            let rects: Vec<[f64; 4]> = session.objects.selected.iter().map(|o| o.rect).collect();
+                            snap_offset(info.crop, &rects, offset, step)
+                        }
+                        _ => offset,
+                    };
+                    Some(session.objects.move_by(page, offset))
+                }
                 Err(_) => {
                     session.objects.notice = Some(tl!("These objects could not be moved. Select them again and try a smaller move.").into());
                     None
@@ -544,6 +553,20 @@ pub(crate) fn objects_press(session: &mut PageSession, doc: &Document, _info: &D
 
 /// An arrow key moves the selected objects, else the selected picture, a point (`far`: ten points), as
 /// in Acrobat. `direction` is a unit vector on screen. Nothing while an edit waits to be applied.
+/// `offset` (user space) adjusted so the lower left corner of the group's box `rects` lands on a grid line: the grid
+/// has a line every `step` points from the `crop` box's lower left corner, as [`crate::shown_boxes::paint_grid`]
+/// draws it. An offset that would cancel the move altogether is kept as it is.
+pub(crate) fn snap_offset(crop: [f32; 4], rects: &[[f64; 4]], offset: [f64; 2], step: f32) -> [f64; 2] {
+    let (step, x0, y0) = (f64::from(step), f64::from(crop[0]), f64::from(crop[1]));
+    if rects.is_empty() || step < 1.0 {
+        return offset;
+    }
+    let left = rects.iter().map(|r| r[0]).fold(f64::INFINITY, f64::min);
+    let bottom = rects.iter().map(|r| r[1]).fold(f64::INFINITY, f64::min);
+    let snapped = [x0 + ((left + offset[0] - x0) / step).round() * step - left, y0 + ((bottom + offset[1] - y0) / step).round() * step - bottom];
+    if snapped == [0.0, 0.0] { offset } else { snapped }
+}
+
 pub(crate) fn nudge(session: &mut PageSession, doc: &Document, direction: Vec2, far: bool, geo: PageGeometry<'_>) -> Option<Edit> {
     if session.pending_edit.is_some() {
         return None;
@@ -599,6 +622,22 @@ pub(crate) fn move_error(error: &pdfcraft_engine::EditError) -> String {
 pub(crate) fn accent_ink(ui: &egui::Ui, share: f32) -> craft::ui::style::DataColor {
     let [r, g, b, a] = craft::ui::runtime::env::Env::of(ui).tokens.color.accent.solid.0;
     craft::ui::style::DataColor::new(egui::Color32::from_rgba_unmultiplied(r, g, b, a).gamma_multiply(share))
+}
+
+#[cfg(test)]
+mod snap_tests {
+    use super::snap_offset;
+
+    #[test]
+    fn a_moved_group_lands_with_its_corner_on_a_grid_line() {
+        let crop = [0.0, 0.0, 600.0, 800.0];
+        let rects = [[100.0, 205.0, 150.0, 260.0], [120.0, 300.0, 200.0, 330.0]];
+        let moved = snap_offset(crop, &rects, [30.0, 11.0], 72.0);
+        let (left, bottom) = (100.0 + moved[0], 205.0 + moved[1]);
+        assert!((left / 72.0).fract().abs() < 1e-9 || ((left / 72.0).fract() - 1.0).abs() < 1e-9, "left {left} on a line");
+        assert!((bottom / 72.0).fract().abs() < 1e-9 || ((bottom / 72.0).fract() - 1.0).abs() < 1e-9, "bottom {bottom} on a line");
+        assert!((moved[0] - 30.0).abs() <= 36.0 && (moved[1] - 11.0).abs() <= 36.0, "no further than half a cell from the drag");
+    }
 }
 
 #[cfg(test)]

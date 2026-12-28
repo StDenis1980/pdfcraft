@@ -947,11 +947,12 @@ pub(crate) fn paragraph_press(session: &mut PageSession, doc: &pdfcraft_engine::
         return None;
     }
     let (from, to) = (user_box(&xf, &doc.info, page, b), user_box(&xf, &doc.info, page, b.translate(delta)));
-    (delta != Vec2::ZERO).then(|| Edit::MoveObjects {
-        page,
-        objects: vec![ObjectTarget { kind: ObjectKind::Text, index: block }],
-        offset: [to[0] - from[0], to[1] - from[1]],
-    })
+    let offset = [to[0] - from[0], to[1] - from[1]];
+    let offset = match (session.grid_snap, doc.info.pages.get(page)) {
+        (Some(step), Some(info)) => crate::object_ui::snap_offset(info.crop, &[from], offset, step),
+        _ => offset,
+    };
+    (delta != Vec2::ZERO).then(|| Edit::MoveObjects { page, objects: vec![ObjectTarget { kind: ObjectKind::Text, index: block }], offset })
 }
 
 /// A click on paragraph `block` of `page`.

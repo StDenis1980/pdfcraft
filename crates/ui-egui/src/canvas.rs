@@ -322,6 +322,8 @@ pub struct DocView {
 /// [`DocView`], so the page view can hold the view state while they run.
 pub struct PageSession {
     pub(crate) selection_footer_percent: u8,
+    /// Snap to grid is on: the distance in points between grid lines, set by the app each frame.
+    pub(crate) grid_snap: Option<f32>,
     /// The pages placed in the last run of the page body (this pass's while the body runs), with their pictures.
     pub placed: Vec<PlacedPage>,
     /// The text selection, and the selection gesture in progress.
@@ -471,6 +473,7 @@ impl PageSession {
             marks_waiting: None,
             texts: HashMap::new(),
             selection_footer_percent: 0,
+            grid_snap: None,
             text_links: HashMap::new(),
             text_failed: HashSet::new(),
             text_queue: None,
@@ -2173,6 +2176,7 @@ pub fn document_area_at(app: &mut PdfCraftApp, index: usize, rect: Rect, ui: &mu
     let view_key = view.view_key();
     let all_text = view.all_text_active();
     let shown_boxes = if app.show_page_boxes { view.shown_boxes.get(doc) } else { Default::default() };
+    view.session.grid_snap = app.snap_to_grid.then(|| crate::shown_boxes::grid_step(app.units));
     let DocView { view: state, session, momentary, revisions, reports, page_sizes, .. } = &mut *view;
     let tools = page_tools::PageToolCx {
         doc,

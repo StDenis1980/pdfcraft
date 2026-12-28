@@ -66,7 +66,8 @@ fn kind_of(id: &str) -> CommandKind {
         | "view.tools_pane"
         | "view.split"
         | "view.rulers"
-        | "view.grid" => CommandKind::Toggle,
+        | "view.grid"
+        | "view.snap_to_grid" => CommandKind::Toggle,
         _ => CommandKind::Command,
     }
 }
@@ -283,6 +284,7 @@ fn checked(app: &PdfCraftApp, command: &CommandRef) -> Option<bool> {
         "view.read_mode" => app.mode == Mode::Read,
         "view.rulers" => app.show_rulers,
         "view.grid" => app.show_grid,
+        "view.snap_to_grid" => app.snap_to_grid,
         "view.side_panel" => app.right().is_some(),
         "view.tools_pane" => app.left_open(),
         "view.split" => app.panes.split.is_some(),

@@ -1652,8 +1652,8 @@ milestone = "M12"
 status = "partial"
 commands = ["view.grid"]
 tools = []
-evidence = ["crates/ui-egui/tests/it/viewer.rs::grid_toggle_draws_lines_over_the_page"]
-notes = "View ▸ Show/Hide ▸ Grid draws a faint line every inch (every centimetre in metric units) over each page, for the session; no snapping, spacing setting or saved preference yet."
+evidence = ["crates/ui-egui/tests/it/viewer.rs::grid_toggle_draws_lines_over_the_page", "crates/ui-egui/tests/it/object_selection.rs::with_snap_to_grid_a_dragged_group_lands_on_a_grid_line"]
+notes = "View ▸ Show/Hide ▸ Grid draws a faint line every inch (every centimetre in metric units) over each page; Snap to grid makes a dragged object or group (and a moved paragraph) land with its lower left corner on a grid line. Both are remembered in the settings. No spacing setting yet, and no snapping while resizing or drawing."
 
 [[feature]]
 id = "view.guides"

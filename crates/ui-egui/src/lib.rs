@@ -323,6 +323,8 @@ pub struct PdfCraftApp {
     pub show_page_boxes: bool,
     /// View ▸ Show/Hide ▸ Grid: a line every inch (every centimetre in metric units) over each page, for the session.
     pub show_grid: bool,
+    /// View ▸ Show/Hide ▸ Snap to grid: a dragged object's top left corner lands on a grid line.
+    pub snap_to_grid: bool,
     /// The paper Create ▸ Blank page makes (#5644): the system region's.
     pub blank_paper: paper::Paper,
     /// Explicit CLI/control mode lasts for this session and is never persisted.
