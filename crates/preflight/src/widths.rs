@@ -187,7 +187,7 @@ pub(crate) fn used_codes(doc: &Document, objs: &[(ObjRef, std::sync::Arc<Object>
                         for s in strings {
                             if let Object::String(bytes) = s {
                                 if wide {
-                                    set.extend(bytes.bytes.chunks_exact(2).map(|c| u32::from(c[0]) << 8 | u32::from(c[1])));
+                                    set.extend(bytes.bytes.as_chunks::<2>().0.iter().map(|c| u32::from(c[0]) << 8 | u32::from(c[1])));
                                 } else {
                                     set.extend(bytes.bytes.iter().map(|b| u32::from(*b)));
                                 }
