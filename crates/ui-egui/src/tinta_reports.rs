@@ -120,11 +120,10 @@ pub(crate) fn first_start(app: &mut PdfCraftApp, ui: &mut Ui) {
     }
     // The framework's modal layer holds the card, so the window below takes no keys or
     // shortcuts while the question is up, as under any dialog.
-    let dark = ui.ctx().global_style().visuals.dark_mode;
     let card = crate::tinta_consent_card::Card {
         lang: crate::i18n::current().code(),
         app: "Tinta PDF",
-        accent: ACCENT[usize::from(dark)],
+        accent: None,
         title: tl!(TITLE),
         yes: tl!(YES),
         no: tl!(NO),
@@ -148,9 +147,6 @@ pub(crate) fn first_start(app: &mut PdfCraftApp, ui: &mut Ui) {
         app.save_settings();
     }
 }
-
-/// The app's colour (its icon's), light and dark.
-const ACCENT: [egui::Color32; 2] = [egui::Color32::from_rgb(0xA8, 0x35, 0x2A), egui::Color32::from_rgb(0xE5, 0x7A, 0x6C)];
 
 /// The section in Preferences.
 pub(crate) fn preferences_section(ui: &mut Ui, app: &mut PdfCraftApp) {
@@ -277,9 +273,14 @@ pub(crate) mod tests {
         };
         press(&mut h, egui::Key::Escape);
         assert!(h.state().tinta_reports.consent.is_none() && h.query_all_by_label(TITLE).next().is_some(), "Esc leaves it unanswered");
+        // The first focus is on the title, which answers nothing: an Enter right after the window
+        // appears neither consents nor refuses.
+        press(&mut h, egui::Key::Enter);
+        assert!(h.state().tinta_reports.consent.is_none(), "Enter at once answers nothing");
+        press(&mut h, egui::Key::Tab);
         press(&mut h, egui::Key::Tab);
         press(&mut h, egui::Key::Enter);
-        assert!(h.state().tinta_reports.consent.is_some(), "Tab then Enter answered it");
+        assert!(h.state().tinta_reports.consent.is_some(), "Tab to a button then Enter answered it");
     }
 
     #[test]
