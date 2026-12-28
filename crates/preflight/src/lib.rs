@@ -215,6 +215,8 @@ pub const WORDINGS: &[&str] = &[
     "Content sets the rendering intent {}, which isn't a standard one",
     "Content sets a rendering intent that isn't a name",
     "The form asks viewers to make appearances (NeedAppearances)",
+    "The form has an XFA part, which PDF/A doesn't allow",
+    "The document asks viewers to render it first (NeedsRendering)",
     "Some content could not be read for device colour",
     // Pages, actions, annotations and fields.
     "Page {} has additional actions",
@@ -967,6 +969,16 @@ fn check_catalog_actions(doc: &Document, issue: &mut impl FnMut(&'static str, &'
         && af.as_dict().is_some_and(|a| matches!(a.get(b"NeedAppearances"), Some(Object::Bool(true))))
     {
         issue("6.4.1", "The form asks viewers to make appearances (NeedAppearances)", None, None, true);
+    }
+    // 6.4.2: an XFA form needs a viewer that renders it, and PDF/A asks for what the file shows
+    // on its own. Dropping the part would drop the form's content, so this is only reported.
+    if let Some(af) = cat.get(b"AcroForm").map(|a| doc.resolve(a))
+        && af.as_dict().is_some_and(|a| a.get(b"XFA").is_some())
+    {
+        issue("6.4.2", "The form has an XFA part, which PDF/A doesn't allow", None, None, false);
+    }
+    if cat.get(b"NeedsRendering").is_some() {
+        issue("6.4.2", "The document asks viewers to render it first (NeedsRendering)", None, None, false);
     }
 }
 
