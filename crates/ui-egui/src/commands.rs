@@ -887,6 +887,9 @@ impl PdfCraftApp {
                 self.open_marks(ctx, pdfcraft_engine::MarkKind::HeaderFooter, false);
             }
             "edit.bates_files" => self.open_bates_files(ctx),
+            "edit.bates.remove" => {
+                self.apply_edit(ctx, Edit::RemoveBates);
+            }
             "prepress.marks" => self.open_printer_marks(ctx),
             "edit.header_footer.remove" | "edit.watermark.remove" | "edit.background.remove" | "prepress.marks.remove" => {
                 use pdfcraft_engine::MarkKind as K;

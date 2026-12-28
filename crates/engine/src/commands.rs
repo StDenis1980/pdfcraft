@@ -383,6 +383,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("edit.remove_links", "Remove all links", None, None, Modification, "trash-2"),
     c("edit.bates", "Add Bates numbering…", None, None, Modification, "hash"),
     c("edit.bates_files", "Add Bates numbering to files…", None, None, Nothing, "files"),
+    c("edit.bates.remove", "Remove Bates numbering", None, None, Modification, "hash"),
     c("edit.image", "Add image…", None, None, Modification, "image-plus"),
     c("redact.mark", "Redact text and images", None, None, Modification, "rectangle"),
     c("redact.pages", "Redact pages…", None, None, Modification, "file-x"),
