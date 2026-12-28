@@ -45,6 +45,7 @@ pub mod control;
 mod menus;
 mod properties_session;
 pub mod settings_file;
+mod tinta_consent_card;
 pub mod tinta_feedback;
 pub mod tinta_reports;
 pub mod tinta_share;
