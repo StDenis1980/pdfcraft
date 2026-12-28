@@ -1498,11 +1498,11 @@ title = "Search all PDFs in a folder"
 area = "B"
 tier = "P1"
 milestone = "M12"
-status = "planned"
+status = "partial"
 commands = []
-tools = []
-evidence = []
-notes = ""
+tools = ["folder_find"]
+evidence = ["crates/automation/src/batch.rs::folder_find_reports_matching_files_and_skips_unreadable_ones"]
+notes = "Headless only so far: folder_find reads each PDF in files and folders without opening it and returns matches with page and line. No search window for folders yet, no index (every call reads the files again); scanned pages need OCR first."
 
 [[feature]]
 id = "view.search-boolean"

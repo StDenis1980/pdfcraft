@@ -168,6 +168,15 @@ pub fn tools() -> Vec<ToolDef> {
                 "dpi": {"type":"number","minimum":72,"maximum":600},
                 "language": {"type":"string"}, "skip_text_pages": {"type":"boolean"}
             }), &["paths","out_dir","steps"])),
+        t("folder_find", "Find text in files and folders", "Search the text of every PDF in files and folders for a phrase (case- and accent-insensitive, as text_find) and return, per file, the matches with page number, matched text and the line they sit on. Reads one file at a time without opening it as a document, so no tab changes. recursive defaults to true. Stops after limit matches (default 200) or 2000 files, then complete is false; per_file caps one file's matches (default 5); at most 5000 pages of one file are read. Files that can't be read (damaged, password-protected) are listed in skipped, with links; the search goes on. Scanned pages without a text layer find nothing: run OCR first. Discovery is bounded to 10000 entries and 64 folder levels.")
+            .ro()
+            .with(schema(json!({
+                "paths": {"type":"array","items":{"type":"string"},"minItems":1,"maxItems":1000},
+                "query": {"type":"string","minLength":1},
+                "recursive": {"type":"boolean"},
+                "limit": {"type":"integer","minimum":1,"maximum":5000},
+                "per_file": {"type":"integer","minimum":1,"maximum":100}
+            }), &["paths","query"])),
         t("doc_fix_hairlines", "Fix hairlines", "Print production: strokes narrower than narrower_than points on the page (after every transformation; zero-width lines always) are given width points, in page content and form XObjects; Type 3 glyphs and tiling patterns only when asked, changed in place wherever they are used. Both widths at most 10. Returns fixed (strokes), pages, and elsewhere (glyphs and patterns changed that something outside pages also uses); nothing to fix gives 0 and no edit.")
             .cmd("prepress.hairlines")
             .with(schema(
