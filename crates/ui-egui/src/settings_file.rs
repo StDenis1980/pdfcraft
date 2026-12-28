@@ -242,6 +242,7 @@ mod tests {
                 "full_screen_fill",
                 "highlight_fields",
                 "language",
+                "reduce_quality",
                 "right_panel_closed",
                 "show_form_field_reminder",
                 "show_page_boxes",
@@ -299,7 +300,19 @@ mod tests {
             ],
         ),
         ("signature", &["actions", "custom_stamps", "javascript", "pad_coordinates", "sign_timestamp"]),
-        ("view", &["comment_tool_pinned", "date_format", "date_language", "hide_empty_highlight_hover", "reading_colors", "tinta_look", "ui_scale"]),
+        (
+            "view",
+            &[
+                "comment_tool_pinned",
+                "custom_reading_colors",
+                "date_format",
+                "date_language",
+                "hide_empty_highlight_hover",
+                "reading_colors",
+                "tinta_look",
+                "ui_scale",
+            ],
+        ),
     ];
 
     #[test]

@@ -110,7 +110,7 @@
         </Control>
       </Dialog>
 
-      <Dialog Id="InstallFailed" Width="370" Height="180" Title="[ProductName] Setup">
+      <Dialog Id="InstallFailed" Width="370" Height="215" Title="[ProductName] Setup">
         <Control Id="Title" Type="Text" X="20" Y="20" Width="330" Height="25" Text="{\InstallerTitle}Setup failed" />
         <Control Id="Description" Type="Text" X="20" Y="55" Width="330" Height="70"
             Text="[ProductName] setup could not be completed. Resolve the reported error and run setup again." />
