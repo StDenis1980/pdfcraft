@@ -1685,11 +1685,11 @@ title = "Cursor coordinates"
 area = "B"
 tier = "P2"
 milestone = "M12"
-status = "planned"
-commands = []
+status = "shipped"
+commands = ["view.rulers"]
 tools = []
-evidence = []
-notes = ""
+evidence = ["crates/ui-egui/src/canvas/rulers.rs::the_readout_follows_the_units_and_grows_with_the_distance"]
+notes = "With the rulers on, the pointer's place on the page (from its top left corner, in the units of Preferences) is written at the right end of the top ruler."
 
 [[feature]]
 id = "view.theme-light-dark"
