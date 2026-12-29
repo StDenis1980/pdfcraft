@@ -62,6 +62,9 @@ skrifa = "0.44"
 # platform's BrowserFiles (`editing/save.rs`).
 # Agents in the open window (`agents.rs`): the ArtCraft Launcher's switch, the link host and the Agents page.
 craft = { workspace = true, features = ["update", "platform-clipboard-system", "dialogs", "automation-agents", "control-agents"] }
+# Tinta Office: Preferences > AI Integrations adds this app's MCP server to Claude's settings (`dialogs/connect.rs`).
+# Its own rev: the crate needs nothing from the craft-libs line the other crates pin.
+craft-agent-connect = { git = "https://github.com/StDenis1980/craft-libs", rev = "c5e710d84613d3749529a55b604d1961c7946f36" }
 # Control-channel tokens.
 getrandom = "0.4"
 # Create ▸ Clipboard (images; already in the tree through egui-winit).

@@ -124,6 +124,9 @@ impl AgentsPart {
         if !self.mcp_flag {
             changed |= self.folder_rows(ui);
         }
+        let default = craft::control::agents::default_folder(crate::agents::APP_NAME);
+        let folders = self.edited().settings.folders_with(default.as_deref());
+        super::connect::section(ui, &folders, super::connect::cli_beside_app().as_deref());
         changed
     }
 
