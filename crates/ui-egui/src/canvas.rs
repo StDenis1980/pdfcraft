@@ -547,6 +547,8 @@ pub enum ViewAction {
     },
     /// Paste copied pages after the selection.
     PastePages,
+    /// Insert what the system clipboard holds (text or a picture) as pages.
+    InsertClipboard,
     /// Enhance ▸ Camera image: straighten what the corners enclose.
     EnhanceCamera,
     /// Leave Enhance ▸ Camera image (Cancel before Enhance page, Done after it).
