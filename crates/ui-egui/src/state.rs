@@ -56,6 +56,8 @@ pub enum RightPanel {
     Compare,
     /// Properties of the selected object.
     Properties,
+    /// The built-in assistant (experimental).
+    Assistant,
 }
 
 /// Quick-action bar tools (the vertical floating strip).

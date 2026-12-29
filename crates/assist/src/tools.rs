@@ -108,3 +108,23 @@ pub fn policy() -> Policy {
     }
     policy
 }
+
+/// Who the assistant works for, for its system prompt. `language` is the interface language's
+/// English name (replies use it).
+pub fn app_info(language: &str) -> craft_assist::AppInfo {
+    craft_assist::AppInfo { name: "Tinta PDF".into(), language: language.into() }
+}
+
+/// The longest selection sent as a context chip, in characters.
+pub const MAX_SELECTION_CHARS: usize = 20_000;
+
+/// The context chip of selected text: what the person sees is what is sent. `label` is the
+/// translated "Selection: {n} characters" line made by the caller.
+pub fn selection_chip(selected: &str, label: impl FnOnce(usize) -> String) -> Option<craft_assist::Chip> {
+    if selected.trim().is_empty() {
+        return None;
+    }
+    let total = selected.chars().count();
+    let text: String = selected.chars().take(MAX_SELECTION_CHARS).collect();
+    Some(craft_assist::Chip { label: label(total.min(MAX_SELECTION_CHARS)), text })
+}

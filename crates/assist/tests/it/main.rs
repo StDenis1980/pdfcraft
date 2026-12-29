@@ -118,3 +118,13 @@ fn there_is_nothing_to_copy_without_an_open_document() {
     let (session, _) = open("x");
     assert!(PdfWorkspace::refusal(&session, DocId(9999)).is_some());
 }
+
+#[test]
+fn a_long_selection_is_cut_and_the_chip_says_how_much_is_sent() {
+    use pdfcraft_assist::{MAX_SELECTION_CHARS, selection_chip};
+    assert!(selection_chip("  \n ", |_| String::new()).is_none(), "blank text sends nothing");
+    let long = "é".repeat(MAX_SELECTION_CHARS + 50);
+    let chip = selection_chip(&long, |n| n.to_string()).expect("a chip");
+    assert_eq!(chip.text.chars().count(), MAX_SELECTION_CHARS, "multi-byte text is cut on a character");
+    assert_eq!(chip.label, MAX_SELECTION_CHARS.to_string(), "the label counts what is sent, not what was selected");
+}

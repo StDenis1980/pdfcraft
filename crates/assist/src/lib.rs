@@ -16,5 +16,5 @@ mod tools;
 mod workspace;
 
 pub use draft::PdfDraft;
-pub use tools::{OFFERED, policy};
+pub use tools::{MAX_SELECTION_CHARS, OFFERED, app_info, policy, selection_chip};
 pub use workspace::PdfWorkspace;

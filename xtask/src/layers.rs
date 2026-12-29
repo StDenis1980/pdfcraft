@@ -111,6 +111,7 @@ pub const SIDEWAYS: &[(&str, &str)] = &[
     ("ui-egui", "platform"),
     ("automation", "platform"),
     ("assist", "automation"),
+    ("ui-egui", "assist"),
 ];
 
 /// External crates that constitute a UI toolkit / windowing dependency (prefix match with `*`).

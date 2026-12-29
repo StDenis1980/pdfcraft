@@ -37,6 +37,7 @@ macro_rules! tl_ctx {
         $crate::i18n::tr_ctx($crate::i18n::current(), $context, $s)
     };
 }
+mod assistant;
 pub mod canvas;
 mod chrome;
 pub use combine_ui::{CombineView, Lock as CombineLock, SortKey};
@@ -695,6 +696,8 @@ pub struct PdfCraftApp {
     /// The Compare Files dialog's Pages field: the new file's pages to compare, empty for all.
     pub compare_pages: String,
     pub compare: Option<compare_ui::CompareState>,
+    /// The built-in assistant: its panel and the request in progress.
+    pub(crate) assist: assistant::AssistState,
     /// The JavaScript console.
     pub js_console: js_ui::JsConsole,
     #[cfg(not(target_arch = "wasm32"))]
