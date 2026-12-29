@@ -3,8 +3,12 @@
 /// The `(dx, dy)` each of `boxes` (`[x0, y0, x1, y1]`) moves by for `action`: `left`, `right`, `top`, `bottom`
 /// (to that edge of the outermost box), `center` and `middle` (to the middle of the group's box) or
 /// `distribute_horizontal` and `distribute_vertical` (equal gaps; the two outermost stay put). `None` for any
-/// other action.
+/// other action, or for a group too short for it (distributing needs three boxes).
 pub fn shifts(boxes: &[[f64; 4]], action: &str) -> Option<Vec<(f64, f64)>> {
+    // Spreading needs a first, a last and something between; a shorter group has nothing to spread.
+    if boxes.is_empty() || (action.starts_with("distribute") && boxes.len() < 3) {
+        return None;
+    }
     let min = |k: usize| boxes.iter().map(|b| b[k]).fold(f64::INFINITY, f64::min);
     let max = |k: usize| boxes.iter().map(|b| b[k]).fold(f64::NEG_INFINITY, f64::max);
     let mut out = vec![(0.0, 0.0); boxes.len()];
@@ -110,5 +114,6 @@ mod tests {
         assert_eq!(spread[2][2], boxes[2][2]);
         assert!(((spread[1][0] - spread[0][2]) - (spread[2][0] - spread[1][2])).abs() < 1e-9, "equal gaps");
         assert!(shifts(&boxes, "sideways").is_none());
+        assert!(shifts(&boxes[..2], "distribute_horizontal").is_none() && shifts(&[], "left").is_none(), "too few boxes");
     }
 }
