@@ -6822,6 +6822,7 @@ dependencies = [
  "pdfcraft-content",
  "pdfcraft-cos",
  "pdfcraft-model",
+ "skrifa 0.44.0",
 ]
 
 [[package]]

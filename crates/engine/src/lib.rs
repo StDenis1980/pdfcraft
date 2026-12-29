@@ -37,6 +37,7 @@ pub mod export;
 pub mod field_table;
 mod fill_sign;
 pub mod find_replace;
+pub mod folder_search;
 mod history;
 mod image_alpha;
 pub mod js;

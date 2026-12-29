@@ -6151,6 +6151,34 @@ fn comments_lock_take_checkmarks_hide_and_summarize() {
     assert_eq!(comment_summary("x", &[], SummarySort::Page), "Summary of Comments on x\n\nThis document has no comments.\n");
 }
 
+/// Hiding one group of comment kinds hides only those, and showing them again, or hiding all and showing all,
+/// leaves the other groups as they were.
+#[test]
+fn comment_kinds_hide_by_group() {
+    let (mut s, id) = session_with(2);
+    s.apply(id, rect_comment(1, [80.0, 80.0, 120.0, 120.0])).unwrap();
+    let drawn = |s: &Session| {
+        let doc = s.get(id).unwrap();
+        let mut r = pdfcraft_render::PageRenderer::new(doc.display.clone(), crate::live_scripts::screen_config(doc));
+        let out = r.render(pdfcraft_render::RenderRequest { page: 1, scale: 1.0, ..Default::default() });
+        let i = (((300 - 100) * out.width + 100) * 4) as usize;
+        out.rgba[i + 1] < 40
+    };
+    assert!(drawn(&s));
+    assert!(s.set_comment_group_hidden(id, "markup", true));
+    assert!(drawn(&s), "a rectangle is not text markup");
+    assert!(s.set_comment_group_hidden(id, "drawing", true));
+    assert!(!drawn(&s));
+    assert!(s.comment_group_hidden(id, "drawing") && s.comment_group_hidden(id, "markup"));
+    assert!(s.set_comment_group_hidden(id, "markup", false));
+    assert!(!drawn(&s), "showing markup leaves drawings hidden");
+    assert!(s.set_hide_comments(id, true) && s.set_hide_comments(id, false));
+    assert!(!drawn(&s), "hide all and show all keep the hidden group");
+    assert!(s.set_comment_group_hidden(id, "drawing", false));
+    assert!(drawn(&s));
+    assert!(!s.set_comment_group_hidden(id, "nonsense", true));
+}
+
 /// Replies thread by their `/IRT` reference, not `/NM`: PyMuPDF names the first comment on every
 /// page `fitz-A0`, which used to file every reply under page 1's comment. An `/IRT` to the
 /// annotation itself, or to a link (never listed as a comment), leaves it a comment of its own. Both readers (inspect on open, and the

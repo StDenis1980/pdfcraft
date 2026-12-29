@@ -110,6 +110,7 @@ edit_redo	changes_document,reads_document
 edit_undo	changes_document,reads_document
 fill_sign_add	changes_document,reads_disk,reads_document
 fill_sign_date_format	
+folder_find	reads_disk
 form_actions	reads_document
 form_add_field	changes_document,reads_document
 form_add_field_table	changes_document,reads_document

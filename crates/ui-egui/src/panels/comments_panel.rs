@@ -156,6 +156,12 @@ fn message(a: &Annotation, deletable: bool) -> craft::review::CommentMessage {
 /// read through `ReviewStates`, so they are no messages. A group (`/RT /Group`, ISO 32000-2
 /// §12.5.6.2) is one comment, its primary's: a subordinate is no reply, and a reply to one is
 /// the group's.
+/// The label of a "Hide …" row: what a click does to the comment kinds of `group` now.
+fn hide_kind(doc: &pdfcraft_engine::Document, group: &str, hide: impl std::fmt::Display, show: impl std::fmt::Display) -> String {
+    let kinds = pdfcraft_engine::Session::comment_group(group);
+    if kinds.iter().all(|k| doc.hidden_comment_types().iter().any(|h| h == k)) { show.to_string() } else { hide.to_string() }
+}
+
 fn threads(doc: &pdfcraft_engine::Document, prefs: &CommentPrefs) -> (Vec<CommentThread>, ThreadMap) {
     let info = &doc.info;
     let tops = pdfcraft_render::thread_tops(&info.annotations);
@@ -465,6 +471,12 @@ pub(crate) fn header(
     let hide_all = if doc.comments_hidden() { tl!("Show all comments") } else { tl!("Hide all comments") };
     let rows = [
         Entry::new("comment.hide_all", hide_all.to_string()).enabled(enabled("comment.hide_all")),
+        Entry::new("comment.hide_markup", hide_kind(doc, "markup", tl!("Hide text markup"), tl!("Show text markup")))
+            .enabled(enabled("comment.hide_markup")),
+        Entry::new("comment.hide_notes", hide_kind(doc, "notes", tl!("Hide notes and text boxes"), tl!("Show notes and text boxes")))
+            .enabled(enabled("comment.hide_notes")),
+        Entry::new("comment.hide_drawing", hide_kind(doc, "drawing", tl!("Hide drawings and stamps"), tl!("Show drawings and stamps")))
+            .enabled(enabled("comment.hide_drawing")),
         Entry::new("comment.summarize", tl!("Create PDF comment summary…").to_string()).enabled(enabled("comment.summarize")),
         Entry::new("comment.export", tl!("Export all to data file…").to_string()).enabled(enabled("comment.export")),
         Entry::new("comment.import", tl!("Import comments…").to_string()).enabled(enabled("comment.import")),

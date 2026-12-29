@@ -780,6 +780,7 @@ impl PdfCraftApp {
                 }
             }
             "page.insert" => self.insert_from_file_dialog(),
+            "page.insert_clipboard" => self.insert_from_clipboard(ctx),
             "page.replace" => self.replace_pages_dialog(),
             "page.copy" => self.copy_pages(ctx, false),
             "page.cut" => self.copy_pages(ctx, true),
@@ -887,6 +888,9 @@ impl PdfCraftApp {
                 self.open_marks(ctx, pdfcraft_engine::MarkKind::HeaderFooter, false);
             }
             "edit.bates_files" => self.open_bates_files(ctx),
+            "edit.bates.remove" => {
+                self.apply_edit(ctx, Edit::RemoveBates);
+            }
             "prepress.marks" => self.open_printer_marks(ctx),
             "edit.header_footer.remove" | "edit.watermark.remove" | "edit.background.remove" | "prepress.marks.remove" => {
                 use pdfcraft_engine::MarkKind as K;
@@ -917,6 +921,12 @@ impl PdfCraftApp {
                     f.bar.open();
                     self.choose_right_panel(Some(crate::RightPanel::Search));
                 }
+            }
+            "edit.search_folder" => {
+                #[cfg(not(target_arch = "wasm32"))]
+                self.open_folder_search();
+                #[cfg(target_arch = "wasm32")]
+                self.notify_tr("Searching a folder needs the desktop app");
             }
             "export.all_images" => crate::export_ui::open(self, ctx, crate::export_ui::ExportKind::AllImages),
             "edit.text" => {
@@ -957,6 +967,16 @@ impl PdfCraftApp {
                     let id = self.views[i].id;
                     let hide = !self.session.get(id).is_some_and(|d| d.comments_hidden());
                     if self.session.set_hide_comments(id, hide) {
+                        self.views[i].invalidate_content();
+                    }
+                }
+            }
+            "comment.hide_markup" | "comment.hide_notes" | "comment.hide_drawing" => {
+                if let Some(i) = active {
+                    let doc = self.views[i].id;
+                    let group = id.strip_prefix("comment.hide_").unwrap_or_default().to_owned();
+                    let hide = !self.session.comment_group_hidden(doc, &group);
+                    if self.session.set_comment_group_hidden(doc, &group, hide) {
                         self.views[i].invalidate_content();
                     }
                 }

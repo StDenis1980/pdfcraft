@@ -658,6 +658,11 @@ impl Document {
         self.signatures.iter().any(|s| s.signed)
     }
 
+    /// The comment kinds hidden by kind (Comments ▸ Hide text markup and the like).
+    pub fn hidden_comment_types(&self) -> &[String] {
+        &self.config.hidden_comment_types
+    }
+
     /// Whether comments are hidden (Comments ▸ Hide all comments).
     pub fn comments_hidden(&self) -> bool {
         self.config.hide_comments

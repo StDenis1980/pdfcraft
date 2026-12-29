@@ -226,6 +226,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     // takes ⌘H to hide the app, and Ctrl+H is Read mode on Windows and Linux (as in Acrobat).
     c("edit.replace", "Replace…", EDIT, Some(Shortcut::cmd_shift("H")), Modification, "replace"),
     c("edit.advanced_search", "Advanced search…", EDIT, Some(Shortcut::cmd_shift("F")), Document, "search"),
+    c("edit.search_folder", "Search in folder…", EDIT, None, Nothing, "search"),
     c("view.palette", "Find tools and commands…", VIEW, Some(Shortcut::cmd("K")), Nothing, "search"),
     // Page display: View ▸ Page display and the rail's button list the base layouts as radios and
     // continuous scrolling as a checkbox, so `menu = None` keeps them out of the generated menus.
@@ -355,6 +356,9 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("comment.stamp", "Add a stamp", None, None, Annotate, "stamp"),
     c("comment.export", "Export all comments to data file…", None, None, HasCommentsCopying, "file-output"),
     c("comment.hide_all", "Hide all comments", None, None, Document, "eye_off"),
+    c("comment.hide_markup", "Hide text markup", None, None, Document, "eye_off"),
+    c("comment.hide_notes", "Hide notes and text boxes", None, None, Document, "eye_off"),
+    c("comment.hide_drawing", "Hide drawings and stamps", None, None, Document, "eye_off"),
     c("comment.summarize", "Summarize comments", None, None, HasComments, "file-text"),
     c("form.import_data", "Import form data…", None, None, ImportFields, "file-input"),
     c("form.export_data", "Export form data…", None, None, HasFieldsCopying, "file-output"),
@@ -379,6 +383,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("edit.remove_links", "Remove all links", None, None, Modification, "trash-2"),
     c("edit.bates", "Add Bates numbering…", None, None, Modification, "hash"),
     c("edit.bates_files", "Add Bates numbering to files…", None, None, Nothing, "files"),
+    c("edit.bates.remove", "Remove Bates numbering", None, None, Modification, "hash"),
     c("edit.image", "Add image…", None, None, Modification, "image-plus"),
     c("redact.mark", "Redact text and images", None, None, Modification, "rectangle"),
     c("redact.pages", "Redact pages…", None, None, Modification, "file-x"),
@@ -472,6 +477,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("page.boxes", "Set page boxes…", PAGES, None, Assembly, "square-dashed-mouse-pointer"),
     c("page.scale", "Scale pages…", PAGES, None, ModifyAndAnnotate, "maximize"),
     c("page.insert", "Insert pages from file…", PAGES, None, Assembly, "file-input"),
+    c("page.insert_clipboard", "Insert pages from clipboard", PAGES, None, Assembly, "clipboard-paste"),
     c("page.replace", "Replace pages…", PAGES, None, Assembly, "replace"),
     c("page.extract", "Extract pages…", PAGES, None, PageExtraction, "file-output"),
     c("page.split", "Split document…", PAGES, None, PageExtraction, "scissors"),

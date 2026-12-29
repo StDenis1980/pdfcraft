@@ -772,6 +772,15 @@ impl Automation {
     pub(crate) fn comments_hide(&mut self, a: &Args) -> Result<Value> {
         let id = self.doc(a)?.id;
         let hidden = a.opt_bool("hidden")?.unwrap_or(true);
+        if let Some(group) = a.opt_str("group")? {
+            if pdfcraft_engine::Session::comment_group(group).is_empty() {
+                return Err(ToolError::InvalidArgs(format!("unknown group {group:?}: use markup, notes or drawing")));
+            }
+            if self.session.set_comment_group_hidden(id, group, hidden) {
+                self.renderers.remove(&id);
+            }
+            return Ok(json!({ "group": group, "hidden": hidden }));
+        }
         if self.session.set_hide_comments(id, hidden) {
             // The cached renderer drew with the old setting; page_render must read it again.
             self.renderers.remove(&id);

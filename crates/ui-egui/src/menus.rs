@@ -152,6 +152,7 @@ const EDIT: &[&str] = &[
     "edit.find",
     "edit.replace",
     "edit.advanced_search",
+    "edit.search_folder",
     SEP,
     "app.preferences",
 ];
@@ -178,6 +179,7 @@ const PAGES: &[&str] = &[
     SEP,
     "page.insert_blank",
     "page.insert",
+    "page.insert_clipboard",
     "page.replace",
     "page.extract",
     "page.split",
@@ -750,7 +752,7 @@ mod tests {
                 vec!["comment.copy", "comment.paste"],
                 vec!["edit.column_select", "edit.snapshot"],
                 vec!["edit.attach", "form.clear"],
-                vec!["edit.find", "edit.replace", "edit.advanced_search"],
+                vec!["edit.find", "edit.replace", "edit.advanced_search", "edit.search_folder"],
                 vec!["app.preferences"],
             ]
         );

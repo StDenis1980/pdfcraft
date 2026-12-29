@@ -703,6 +703,8 @@ pub enum ImageAction {
     Link(usize, usize),
     /// Open Recognize Text for the picture's page.
     Recognize(usize),
+    /// Ask for an angle and turn the picture by it.
+    RotateByAngle(usize, usize),
     Paste(usize, Option<[f64; 2]>),
     DrawFreehand,
     AddComment(usize, usize),
@@ -839,6 +841,9 @@ pub(crate) fn picture_menu(ui: &mut egui::Ui, session: &mut PageSession, menu: &
     let _ = Divider::horizontal().show(ui);
     if item(ui, true, tl!("Create Link…")) {
         action = Some(ImageAction::Link(page, hit));
+    }
+    if item(ui, true, tl!("Rotate by angle…")) {
+        action = Some(ImageAction::RotateByAngle(page, hit));
     }
     if item(ui, true, tl!("Recognize Text…")) {
         action = Some(ImageAction::Recognize(page));

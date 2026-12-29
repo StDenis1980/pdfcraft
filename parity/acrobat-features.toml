@@ -1498,11 +1498,11 @@ title = "Search all PDFs in a folder"
 area = "B"
 tier = "P1"
 milestone = "M12"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["edit.search_folder"]
+tools = ["folder_find"]
+evidence = ["crates/automation/src/batch.rs::folder_find_reports_matching_files_and_skips_unreadable_ones", "crates/ui-egui/src/dialogs/folder_search_ui.rs::the_dialog_lists_the_files_that_hold_the_phrase_and_opens_one"]
+notes = "Edit ▸ Search in folder (desktop) and folder_find: each PDF under a folder is read without opening it; matches show file, page and line, and a click opens the file (on its first page, not the match). No index, every search reads the files again; scanned pages need OCR first; not on the web."
 
 [[feature]]
 id = "view.search-boolean"
@@ -2178,8 +2178,8 @@ milestone = "M7"
 status = "partial"
 commands = ["edit.edit_text"]
 tools = ["image_edit"]
-evidence = ["crates/edit/src/tests.rs::an_image_turns_by_any_angle_about_its_centre_and_saves_the_matrix", "crates/ui-egui/tests/it/editing.rs::dragging_the_rotate_knob_turns_a_page_image", "crates/automation/tests/it/automation.rs::editing_page_images_through_tools"]
-notes = "drag the knob above a selected image (Shift: 15 degree steps) or image_edit action rotate_by with degrees; the angle is clockwise about the visible centre and is written as one extra cm (undoable). Missing: no numeric angle field, no live pixel preview while turning (an outline is drawn), the selection frame and corner handles of a turned image are its axis-aligned bounds, corner handles of an already turned image scale its axis-aligned bounds (not tested), no angle shown for an already turned image"
+evidence = ["crates/ui-egui/src/dialogs/image_angle_ui.rs::rotate_turns_the_picture_the_dialog_was_opened_for_by_the_typed_angle", "crates/edit/src/tests.rs::an_image_turns_by_any_angle_about_its_centre_and_saves_the_matrix", "crates/ui-egui/tests/it/editing.rs::dragging_the_rotate_knob_turns_a_page_image", "crates/automation/tests/it/automation.rs::editing_page_images_through_tools"]
+notes = "drag the knob above a selected image (Shift: 15 degree steps) or image_edit action rotate_by with degrees; the angle is clockwise about the visible centre and is written as one extra cm (undoable). The picture's right-click menu has Rotate by angle…, which asks for degrees (-360 to 360, clockwise) and turns the picture by them. Missing: no live pixel preview while turning (an outline is drawn), the selection frame and corner handles of a turned image are its axis-aligned bounds, corner handles of an already turned image scale its axis-aligned bounds (not tested), no angle shown for an already turned image"
 
 [[feature]]
 id = "edit.image-crop"
@@ -2670,10 +2670,10 @@ area = "C"
 tier = "P1"
 milestone = "M7"
 status = "partial"
-commands = []
+commands = ["edit.bates.remove"]
 tools = ["doc_remove_marks"]
 evidence = ["crates/automation/tests/it/bates_remove.rs::removing_bates_numbers_keeps_the_other_header_and_survives_a_save", "crates/automation/tests/it/bates_remove.rs::numbers_the_multi_file_tool_added_are_removed_from_its_output"]
-notes = "`doc_remove_marks` kind `bates` removes the headers and footers that draw Bates numbers and leaves the others; a header and footer with a Bates token is marked `/PCBates true` in its stream dictionary when added. Missing: a menu command (Acrobat: Bates Numbering ▸ Remove), and numbers added before this marker or by other tools are not recognised."
+notes = "`doc_remove_marks` kind `bates` removes the headers and footers that draw Bates numbers and leaves the others; a header and footer with a Bates token is marked `/PCBates true` in its stream dictionary when added. Edit ▸ Bates numbering ▸ Remove Bates numbering runs it and says so when there is nothing to remove. Missing: numbers added before this marker or by other tools are not recognised."
 
 [[feature]]
 id = "edit.spell-check"
@@ -2841,11 +2841,11 @@ title = "Insert pages from the clipboard"
 area = "D"
 tier = "P1"
 milestone = "M10"
-status = "planned"
-commands = []
+status = "partial"
+commands = ["page.insert_clipboard"]
 tools = []
-evidence = []
-notes = ""
+evidence = ["crates/ui-egui/src/panels/pages.rs::text_on_the_clipboard_is_inserted_as_pages_after_the_selected_one"]
+notes = "Pages ▸ Insert pages from clipboard: the text (a page of it) or image (one page at its size) copied last goes in after the selected pages, one undo step; copied pages still use Paste pages. Tested with an in-memory clipboard, not the system one; no headless tool (a headless session has no clipboard; insert_pages takes files)."
 
 [[feature]]
 id = "organize.insert-from-scanner"
@@ -4298,10 +4298,10 @@ area = "E"
 tier = "P1"
 milestone = "M5"
 status = "partial"
-commands = ["comment.hide_all"]
+commands = ["comment.hide_all", "comment.hide_markup", "comment.hide_notes", "comment.hide_drawing"]
 tools = ["comments_hide"]
-evidence = ["crates/engine/src/tests.rs::comments_lock_take_checkmarks_hide_and_summarize", "crates/ui-egui/tests/it/comments.rs::comments_take_checkmarks_lock_hide_and_summarize", "crates/automation/tests/it/automation.rs::comment_checkmarks_locks_hiding_and_summaries_through_tools"]
-notes = "hide/show all comments (fields and links still draw); per-type hiding not yet"
+evidence = ["crates/engine/src/tests.rs::comments_lock_take_checkmarks_hide_and_summarize", "crates/engine/src/tests.rs::comment_kinds_hide_by_group", "crates/ui-egui/tests/it/comments.rs::comments_take_checkmarks_lock_hide_and_summarize", "crates/automation/tests/it/automation.rs::comment_checkmarks_locks_hiding_and_summaries_through_tools"]
+notes = "hide/show all comments (fields and links still draw); also by group of kinds in the Comments panel menu and comments_hide group: text markup, notes and text boxes, drawings and stamps (each hides alone; on screen only, printing and export still draw them). Not hidden separately: single kinds inside a group, pop-ups"
 
 [[feature]]
 id = "comment.popups"

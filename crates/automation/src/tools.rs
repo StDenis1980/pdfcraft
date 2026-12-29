@@ -168,6 +168,16 @@ pub fn tools() -> Vec<ToolDef> {
                 "dpi": {"type":"number","minimum":72,"maximum":600},
                 "language": {"type":"string"}, "skip_text_pages": {"type":"boolean"}
             }), &["paths","out_dir","steps"])),
+        t("folder_find", "Find text in files and folders", "Search the text of every PDF in files and folders for a phrase (case- and accent-insensitive, as text_find) and return, per file, the matches with page number, matched text and the line they sit on. Reads one file at a time without opening it as a document, so no tab changes. recursive defaults to true. Stops after limit matches (default 200) or 2000 files, then complete is false; per_file caps one file's matches (default 5); at most 5000 pages of one file are read. Files that can't be read (damaged, password-protected) are listed in skipped, with links; the search goes on. Scanned pages without a text layer find nothing: run OCR first. Discovery is bounded to 10000 entries and 64 folder levels.")
+            .ro()
+            .cmd("edit.search_folder")
+            .with(schema(json!({
+                "paths": {"type":"array","items":{"type":"string"},"minItems":1,"maxItems":1000},
+                "query": {"type":"string","minLength":1},
+                "recursive": {"type":"boolean"},
+                "limit": {"type":"integer","minimum":1,"maximum":5000},
+                "per_file": {"type":"integer","minimum":1,"maximum":100}
+            }), &["paths","query"])),
         t("doc_fix_hairlines", "Fix hairlines", "Print production: strokes narrower than narrower_than points on the page (after every transformation; zero-width lines always) are given width points, in page content and form XObjects; Type 3 glyphs and tiling patterns only when asked, changed in place wherever they are used. Both widths at most 10. Returns fixed (strokes), pages, and elsewhere (glyphs and patterns changed that something outside pages also uses); nothing to fix gives 0 and no edit.")
             .cmd("prepress.hairlines")
             .with(schema(
@@ -1180,9 +1190,16 @@ pub fn tools() -> Vec<ToolDef> {
                 json!({ "doc": doc(), "layer": { "type": ["string", "integer"], "description": "A layer name, or a 1-based position in doc_info's layers." }, "visible": { "type": "boolean" } }),
                 &["doc", "layer", "visible"],
             )),
-        t("comments_hide", "Hide all comments", "Hide or show every comment on the page (fields and links still draw). A view setting: the file doesn't change.")
+        t("comments_hide", "Hide all comments", "Hide or show every comment on the page (fields and links still draw), or with group only one group of kinds: groups hide separately from each other and from hide-all. A view setting: the file doesn't change.")
             .cmd("comment.hide_all")
-            .with(schema(json!({ "doc": doc(), "hidden": { "type": "boolean", "description": "Default true." } }), &["doc"])),
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "hidden": { "type": "boolean", "description": "Default true." },
+                    "group": { "type": "string", "enum": ["markup", "notes", "drawing"], "description": "Only this group: markup (highlight, underline, strikethrough, squiggly), notes (note, text box, caret) or drawing (ink, line, shapes, stamp, file attachment). Without it, every comment." }
+                }),
+                &["doc"],
+            )),
         t("view_reading_colors", "Set reading colours", "Set the document's reading colours (Acrobat's Replace Document Colors, in the Reading Options): solid text and line-art paints are remapped for readability and the page clears to the background colour in page_render. A view setting: the file doesn't change. mode is one of: off, black-on-white, white-on-black, yellow-on-black, green-on-black, or custom (which takes text and background as #RRGGBB). only_black maps only near-black paints (default false) and line_art also maps line-art paints (default true); both override the mode's preset. A flag that differs from the mode's preset default makes the returned mode read custom, because the resulting params no longer match any preset. Returns the resulting setting.")
             .cmd("a11y.reading_options")
             .with(schema(
@@ -1618,7 +1635,7 @@ pub fn tools() -> Vec<ToolDef> {
         t("doc_export_office", "Export to Word, PowerPoint, HTML, RTF or Markdown", "Export a PDF ▸ Word (.docx), PowerPoint (.pptx, one slide per page), HTML (.html, one file with images inline), RTF (.rtf) or Markdown (.md or .markdown: pipe tables, images left out), chosen by path's extension: text, headings, bold and italic. HTML uses rich styling by default; set html_mode to simple for CSS-free headings, paragraphs, emphasis and tables. Simple HTML keeps text and inline images but omits colour and layout styling. Word uses inferred tables, bordered only along the grid lines the page draws, and positioned editable shapes on pages with artwork, rotated or large text; each source page retains its size. Font matching and vector graphics remain limited. Export reads forms 50 deep and up to 50 000 a page, counting forms the page draws itself. Pages that go past either limit, or that have pictures past what one export may hold or decode, are listed in truncated_pages, with a warning; what was left out is missing.")
             .cmd("export.docx")
             .with(schema(json!({ "doc": doc(), "path": { "type": "string" }, "html_mode": { "type": "string", "enum": ["rich", "simple"], "default": "rich" } }), &["doc", "path"])),
-        t("pdfa_verify", "Verify PDF/A", "Standards ▸ Verify PDF/A compliance: the PDF/A-2b or 3b rules the document breaks (ISO 19005 clause, message, page, whether Save as PDF/A can fix it), plus what it declares. `no_findings` is true when PdfCraft's own checks (a part of the standard, not a validator) report nothing; it does not promise the file conforms, so run a PDF/A validator before sending it where conformance is required. Fails, rather than reporting no findings, on a document whose objects could not be read.")
+        t("pdfa_verify", "Verify PDF/A", "Standards ▸ Verify PDF/A compliance: the PDF/A-2b or 3b rules the document breaks (ISO 19005 clause, message, page, whether Save as PDF/A can fix it), plus what it declares. `no_findings` is true when PdfCraft's own checks (a part of the standard, not a validator) report nothing; it does not promise the file conforms (for one, glyph widths are compared with the font program only for TrueType fonts with a Roman encoding and Identity-encoded CID TrueType fonts, not for Type 1, CFF or symbolic fonts), so run a PDF/A validator before sending it where conformance is required. Fails, rather than reporting no findings, on a document whose objects could not be read.")
             .ro()
             .cmd("standards.pdfa")
             .with(schema(json!({ "doc": doc(), "level": { "type": "string", "enum": ["2b", "3b"], "description": "Default 2b." } }), &["doc"])),

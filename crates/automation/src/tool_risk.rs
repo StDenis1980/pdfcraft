@@ -30,6 +30,7 @@ const READS_DISK: &[&str] = &[
     "doc_combine",
     "doc_create_multiple",
     "doc_batch",
+    "folder_find",
     "doc_bates_multi",
     "attachment_add",
     "page_insert_file",

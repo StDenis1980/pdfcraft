@@ -2645,6 +2645,7 @@ fn apply_frame_requests(app: &mut PdfCraftApp, ctx: &egui::Context, index: usize
         }
         Some(crate::edit_text_ui::ImageAction::Redact(page, index)) => app.redact_page_image(ctx, page, index),
         Some(crate::edit_text_ui::ImageAction::Link(page, index)) => app.link_page_image(page, index),
+        Some(crate::edit_text_ui::ImageAction::RotateByAngle(page, i)) => app.open_image_angle(page, i),
         Some(crate::edit_text_ui::ImageAction::Recognize(page)) => app.recognize_text_on_page(ctx, page),
         Some(crate::edit_text_ui::ImageAction::AddComment(page, i)) => {
             if let Some(d) = app.session.get(app.views[index].id) {
