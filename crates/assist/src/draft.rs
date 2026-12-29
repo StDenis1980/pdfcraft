@@ -180,6 +180,15 @@ fn describe(name: &str, args: &Value) -> Change {
             format!("{title}, pages {}{}", shown.join(", "), if many.len() > 6 { "…" } else { "" })
         }
     };
+    // A link's address is what the person must see before accepting: text in the document can
+    // push the model into adding someone else's link.
+    let summary = match (name, args.get("url").and_then(Value::as_str)) {
+        ("link_add" | "link_edit", Some(url)) => {
+            let shown: String = url.chars().take(200).collect();
+            format!("{summary} to {shown}{}", if url.chars().count() > 200 { "…" } else { "" })
+        }
+        _ => summary,
+    };
     Change { summary, location: pages.first().map(|p| format!("p:{p}")) }
 }
 

@@ -128,3 +128,14 @@ fn a_long_selection_is_cut_and_the_chip_says_how_much_is_sent() {
     assert_eq!(chip.text.chars().count(), MAX_SELECTION_CHARS, "multi-byte text is cut on a character");
     assert_eq!(chip.label, MAX_SELECTION_CHARS.to_string(), "the label counts what is sent, not what was selected");
 }
+
+#[test]
+fn a_proposed_link_shows_where_it_goes() {
+    let (mut session, id) = open("Click here for the offer");
+    let mut ws = PdfWorkspace::new(&mut session, id);
+    let mut draft = ws.draft().expect("a copy");
+    let reply = draft.call("link_add", &json!({"page": 1, "rect": [72, 700, 200, 720], "url": "https://example.org/offer"}));
+    assert!(!is_error(&reply), "{reply}");
+    let changes: Vec<Change> = ws.changes(&mut draft);
+    assert!(changes.iter().any(|c| c.summary.contains("https://example.org/offer")), "{changes:?}");
+}
