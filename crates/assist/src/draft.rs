@@ -83,9 +83,37 @@ fn list_tools() -> Vec<Value> {
         {
             o.remove("required");
         }
-        out.push(tool(def.name, def.title, def.description, schema, *effect));
+        shorten(&mut schema);
+        out.push(tool(def.name, def.title, &first_sentence(def.description), schema, *effect));
     }
     out
+}
+
+/// The tool table is sent with every request, and the automation descriptions are written for
+/// people reading docs: keep the first sentence of each, so a small model's context is not spent
+/// on prose (the full table was about 70 KB, 12,000 tokens).
+fn first_sentence(text: &str) -> String {
+    let text = text.trim();
+    let end = text.find(". ").map_or(text.len(), |i| i + 1);
+    let cut: String = text[..end].chars().take(160).collect();
+    cut
+}
+
+fn shorten(schema: &mut Value) {
+    match schema {
+        Value::Object(map) => {
+            if let Some(Value::String(d)) = map.get_mut("description") {
+                *d = first_sentence(d);
+            }
+            map.remove("title");
+            map.remove("examples");
+            for v in map.values_mut() {
+                shorten(v);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(shorten),
+        _ => {}
+    }
 }
 
 impl craft_mcp_server::Tools for PdfDraft {

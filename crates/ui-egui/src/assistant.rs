@@ -110,6 +110,11 @@ fn themed(ui: &mut egui::Ui) {
     let c = craft::ui::runtime::env::Env::of(ui).tokens.color;
     let v = ui.visuals_mut();
     v.override_text_color = Some(rgba_color(c.text.normal));
+    // The assistant's cards take their fill, border and status colours from these.
+    v.panel_fill = rgba_color(c.surface.panel);
+    v.widgets.noninteractive.bg_stroke.color = rgba_color(c.line.border);
+    v.warn_fg_color = rgba_color(c.status.warn.fg);
+    v.error_fg_color = rgba_color(c.status.bad.fg);
     v.extreme_bg_color = rgba_color(c.surface.control);
     v.hyperlink_color = rgba_color(c.accent.text);
     v.selection.bg_fill = rgba_color(c.accent.soft);
