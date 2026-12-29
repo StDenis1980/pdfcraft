@@ -321,6 +321,8 @@ pub const COMMANDS: &[CommandSpec] = &[
         "panel-left",
     ),
     c("view.rulers", "Rulers", VIEW, Some(Shortcut::cmd("R")), Document, "ruler"),
+    c("view.grid", "Grid", VIEW, None, Document, "grid-3x3"),
+    c("view.snap_to_grid", "Snap to grid", VIEW, None, Document, "grid-3x3"),
     c("ui.dock.reset", "Reset side panels", VIEW, None, Nothing, "settings"),
     c("view.theme", "Switch light / dark theme", None, None, Nothing, "moon"),
     c("view.theme.system", "Use system setting", None, None, Nothing, "settings"),

@@ -3456,6 +3456,46 @@ fn rulers_toggle_reserves_space_and_reports_state() {
     assert!((restored.width() - before.width()).abs() < 0.5 && (restored.height() - before.height()).abs() < 0.5);
 }
 
+/// View ▸ Show/Hide ▸ Grid (`view.grid`) draws lines over the page and turns off again: the window shows the page
+/// with more ink on it while the grid is on, and as before once it is off.
+#[test]
+fn grid_toggle_draws_lines_over_the_page() {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::control::new_app();
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        app.open_bytes(&egui::Context::default(), "a.pdf", None, fixture(2)).unwrap();
+        app
+    });
+    h.run_steps(6);
+    let _gpu = crate::gpu();
+    let page = h.state().views[0].page_screen_rect(0).unwrap();
+    let ink = |h: &mut Harness<'static, PdfCraftApp>| {
+        let shot = h.render().unwrap();
+        let scale = shot.width() as f32 / 1400.0;
+        let (a, b) = ((page.min * scale), (page.max * scale));
+        let mut blue = 0usize;
+        for y in a.y as u32..(b.y as u32).min(shot.height()) {
+            for x in a.x as u32..(b.x as u32).min(shot.width()) {
+                let p = shot.get_pixel(x, y);
+                if p[2] > p[0].saturating_add(40) {
+                    blue += 1;
+                }
+            }
+        }
+        blue
+    };
+    let plain = ink(&mut h);
+    assert!(h.execute("view.grid"));
+    h.run_steps(3);
+    assert!(h.state().show_grid);
+    let gridded = ink(&mut h);
+    assert!(gridded > plain + 200, "grid lines add bluish pixels: {plain} -> {gridded}");
+    assert!(h.execute("view.grid"));
+    h.run_steps(3);
+    assert_eq!(ink(&mut h), plain, "turned off, the page is as before");
+}
+
 /// The see-through fills painted inside `page` this frame, with their colour, groups of shapes included.
 fn fills_on(h: &Harness<'static, PdfCraftApp>, page: egui::Rect) -> Vec<(egui::Color32, egui::Rect)> {
     fn walk(shape: &egui::Shape, page: egui::Rect, out: &mut Vec<(egui::Color32, egui::Rect)>) {

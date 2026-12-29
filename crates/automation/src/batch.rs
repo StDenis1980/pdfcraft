@@ -210,6 +210,9 @@ impl Automation {
     /// changes no tab; a file that can't be read is reported and the search goes on.
     pub(crate) fn folder_find(&self, args: &Args) -> Result<Value> {
         let query = args.str("query")?;
+        if query.trim().is_empty() {
+            return Err(Args::wrong("query", "a phrase to look for"));
+        }
         let recursive = args.opt_bool("recursive")?.unwrap_or(true);
         let limit = usize::try_from(args.opt_int("limit")?.unwrap_or(200).clamp(1, 5000)).unwrap_or(200);
         let per_file = usize::try_from(args.opt_int("per_file")?.unwrap_or(5).clamp(1, 100)).unwrap_or(5);
@@ -572,6 +575,7 @@ mod tests {
         assert_eq!(deep["files"].as_array().unwrap().len(), 1, "{deep}");
         // A folder outside the root is refused.
         assert!(auto.folder_find(&Args(&json!({"paths":["../"],"query":"x"}))).is_err());
+        assert!(auto.folder_find(&Args(&json!({"paths":["invoices"],"query":"  "}))).is_err(), "an empty phrase finds nothing useful");
     }
 
     /// #6893: `out` is created by another run just after this one was told it was missing.

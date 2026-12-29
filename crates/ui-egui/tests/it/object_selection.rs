@@ -171,6 +171,47 @@ fn marquee_and_mixed_group_drag_move_once_and_undo_together() {
 }
 
 #[test]
+fn aligning_the_selected_objects_keeps_them_selected_and_undoes_in_one_step() {
+    let mut h = harness();
+    let before = objects(&h);
+    marquee(&mut h);
+    h.get_by_label("Align left").click();
+    h.run_steps(4);
+    let after = objects(&h);
+    let left = before.iter().map(|o| o.rect[0]).fold(f64::INFINITY, f64::min);
+    for object in after.iter().filter(|o| o.text.as_deref() != Some("Keep here")) {
+        assert!((object.rect[0] - left).abs() < 0.01, "{object:?} stands on the left edge");
+    }
+    let kept = after.iter().find(|o| o.text.as_deref() == Some("Keep here")).unwrap();
+    assert_eq!(kept.rect, before.iter().find(|o| o.text.as_deref() == Some("Keep here")).unwrap().rect, "an unselected object stays");
+    h.get_by_label("3 objects selected");
+    if let Ok(path) = std::env::var("PDFCRAFT_ALIGN_SHOT") {
+        let _gpu = crate::gpu();
+        h.render().unwrap().save(path).unwrap();
+    }
+    let app = h.state();
+    assert_eq!(app.session.get(app.views[0].id).unwrap().can_undo(), Some("Align objects"));
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    h.run_steps(4);
+    assert_eq!(objects(&h), before);
+}
+
+#[test]
+fn with_snap_to_grid_a_dragged_group_lands_on_a_grid_line() {
+    let mut h = harness();
+    assert!(h.execute("view.snap_to_grid"));
+    h.run_steps(2);
+    marquee(&mut h);
+    let (a, b) = (at(&h, 55.0, 70.0), at(&h, 83.0, 97.0));
+    drag(&mut h, a, b);
+    let moved: Vec<_> = objects(&h).into_iter().filter(|o| o.text.as_deref() != Some("Keep here")).collect();
+    let left = moved.iter().map(|o| o.rect[0]).fold(f64::INFINITY, f64::min);
+    let bottom = moved.iter().map(|o| o.rect[1]).fold(f64::INFINITY, f64::min);
+    let on_line = |v: f64| ((v / 72.0) - (v / 72.0).round()).abs() < 1e-6;
+    assert!(on_line(left) && on_line(bottom), "corner ({left}, {bottom}) is on a grid line");
+}
+
+#[test]
 fn modifier_clicks_extend_an_ordinary_selection_and_toggle_objects() {
     let mut h = harness();
     let p = at(&h, 55.0, 70.0);

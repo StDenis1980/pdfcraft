@@ -1649,11 +1649,11 @@ title = "Grid and snap to grid"
 area = "B"
 tier = "P2"
 milestone = "M12"
-status = "planned"
-commands = []
+status = "partial"
+commands = ["view.grid"]
 tools = []
-evidence = []
-notes = ""
+evidence = ["crates/ui-egui/tests/it/viewer.rs::grid_toggle_draws_lines_over_the_page", "crates/ui-egui/tests/it/object_selection.rs::with_snap_to_grid_a_dragged_group_lands_on_a_grid_line"]
+notes = "View ▸ Show/Hide ▸ Grid draws a faint line every inch (every centimetre in metric units) over each page; Snap to grid makes a dragged object or group (and a moved paragraph) land with its lower left corner on a grid line. Both are remembered in the settings. No spacing setting yet, and no snapping while resizing or drawing."
 
 [[feature]]
 id = "view.guides"
@@ -2265,11 +2265,11 @@ title = "Align and distribute objects"
 area = "C"
 tier = "P1"
 milestone = "M7"
-status = "planned"
+status = "partial"
 commands = []
-tools = []
-evidence = []
-notes = ""
+tools = ["images_align"]
+evidence = ["crates/automation/tests/it/automation.rs::aligning_and_spreading_images_is_one_undo_step", "crates/ui-egui/tests/it/object_selection.rs::aligning_the_selected_objects_keeps_them_selected_and_undoes_in_one_step"]
+notes = "Edit panel, with two or more objects selected together (text, pictures, added items): Align left, centres, right, top, middle, bottom, and from three objects Distribute horizontally or vertically, as one undo step with the selection kept; images_align does the same for a page's images. Aligns by each object's own box, not to the page or a key object."
 
 [[feature]]
 id = "edit.vector-edit"
@@ -6874,7 +6874,7 @@ status = "partial"
 commands = ["ocr.recognize"]
 tools = ["ocr_recognize", "ocr_status"]
 evidence = ["crates/ui-egui/tests/it/ocr.rs::recognize_text_dialog_adds_searchable_text", "crates/engine/tests/it/ocr_languages.rs::spanish_accents_are_read", "crates/engine/tests/it/ocr_languages.rs::catalan_letters_are_read", "crates/engine/tests/it/ocr_languages.rs::ukrainian_is_read", "crates/engine/tests/it/ocr_languages.rs::more_languages_are_read", "crates/engine/tests/it/ocr_edit.rs::ocr_text_outside_win_ansi_reads_back_as_recognised", "crates/automation/tests/tinta_ocr.rs::the_ocr_tools_offer_every_language", "crates/ocr/src/tesseract.rs::language_table_maps_and_falls_back"]
-notes = "Tinta Office fork: 13 languages. English is read by the ocrs models; Spanish, Catalan, Galician, Basque, Portuguese, French, Italian and German by PaddleOCR's PP-OCRv5 Latin model, and Ukrainian, Russian, Belarusian and Bulgarian by its Cyrillic one (Apache-2.0, fetched by cargo xtask models; ocrs still finds the words and lines). Text outside Western European characters goes into the invisible layer as Unicode (upstream's Type 3 layer). Tesseract, when installed, reads whatever its language packs cover. Fixes for predictable misreadings: Latin twins in Cyrillic words (Ukrainian і), Catalan l·l, and dots or accents detected as lines of their own. Tested on synthetic one-line pages at 300 dpi only (each sentence read exactly); not yet on real scans. The Cyrillic model sometimes reads є as е. Missing: other scripts (Greek, CJK, Arabic), automatic language detection, a mixed-language page in one pass."
+notes = "Tinta Office fork: 17 languages. English is read by the ocrs models; Spanish, Catalan, Galician, Basque, Portuguese, French, Italian, German, Dutch, Swedish, Czech and Danish by PaddleOCR's PP-OCRv5 Latin model, and Ukrainian, Russian, Belarusian and Bulgarian by its Cyrillic one (Apache-2.0, fetched by cargo xtask models; ocrs still finds the words and lines). Text outside Western European characters goes into the invisible layer as Unicode (upstream's Type 3 layer). Tesseract, when installed, reads whatever its language packs cover. Fixes for predictable misreadings: Latin twins in Cyrillic words (Ukrainian і), Catalan l·l, and dots or accents detected as lines of their own. Tested on synthetic one-line pages at 300 dpi only (each sentence read exactly); not yet on real scans. The Cyrillic model sometimes reads є as е. Missing: other scripts (Greek, CJK, Arabic), automatic language detection, a mixed-language page in one pass."
 
 [[feature]]
 id = "ocr.searchable-image"

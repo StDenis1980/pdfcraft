@@ -6139,6 +6139,37 @@ fn paragraph_bold_without_font_keeps_the_source_family() {
 }
 
 #[test]
+fn aligning_and_spreading_images_is_one_undo_step() {
+    let dir = workdir("align-images");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "a.pdf" }))["doc"].as_u64().unwrap();
+    ok(&mut a, "doc_export_images", json!({ "doc": doc, "folder": "src", "dpi": 18, "pages": [1, 2] }));
+    let made = ok(&mut a, "doc_create", json!({ "from": "images", "paths": ["src/a_page_1.png"] }))["doc"].as_u64().unwrap();
+    ok(&mut a, "page_add_image", json!({ "doc": made, "page": 1, "path": "src/a_page_2.png", "rect": [50, 50, 100, 100] }));
+    ok(&mut a, "page_add_image", json!({ "doc": made, "page": 1, "path": "src/a_page_2.png", "rect": [130, 80, 150, 120] }));
+    let before = ok(&mut a, "page_images", json!({ "doc": made, "page": 1 }));
+    let rect = |l: &Value, k: usize| l["images"][k]["rect"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<_>>();
+    let (x1, x2) = (rect(&before, 1), rect(&before, 2));
+    let r = ok(&mut a, "images_align", json!({ "doc": made, "page": 1, "images": [2, 3], "action": "top" }));
+    assert_eq!(r["images"].as_array().unwrap().len(), 2);
+    let after = ok(&mut a, "page_images", json!({ "doc": made, "page": 1 }));
+    assert!((rect(&after, 1)[1] - rect(&after, 2)[1]).abs() < 0.1, "the tops line up");
+    assert!((rect(&after, 1)[2] - rect(&after, 1)[0] - (x1[2] - x1[0])).abs() < 0.1, "the picture keeps its size");
+    assert!(x2[1] != rect(&after, 2)[1] || x1[1] != rect(&after, 1)[1]);
+    ok(&mut a, "edit_undo", json!({ "doc": made }));
+    let undone = ok(&mut a, "page_images", json!({ "doc": made, "page": 1 }));
+    assert_eq!(rect(&undone, 1), x1, "one undo puts both back");
+    assert_eq!(rect(&undone, 2), x2);
+    assert!(
+        a.call("images_align", &json!({ "doc": made, "page": 1, "images": [2, 3], "action": "distribute_horizontal" })).is_err(),
+        "spreading needs three"
+    );
+    assert!(a.call("images_align", &json!({ "doc": made, "page": 1, "images": [2, 9], "action": "left" })).is_err());
+    ok(&mut a, "images_align", json!({ "doc": made, "page": 1, "images": [1, 2, 3], "action": "distribute_horizontal" }));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn editing_page_images_through_tools() {
     let dir = workdir("page-images");
     let mut a = auto(&dir);
