@@ -61,6 +61,9 @@ craft-drawingml = { git = "https://github.com/storytold/craft-libs", version = "
 craft-opc = { git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "7c33613bb36839aa0d4a471174e29d14babd4b26" }
 # Shared MCP stdio framing and JSON-RPC 2.0 envelopes (storytold/craft-libs#778).
 craft-mcp-server = { git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "7c33613bb36839aa0d4a471174e29d14babd4b26" }
+# Tinta fork: the built-in assistant is in StDenis1980/craft-libs only until storytold/craft-libs takes it. It shares no
+# types with the pin above (it declares its own `Tools`, which `craft_assist::mcp_tools!` forwards), so it needs no `rev` move.
+craft-assist = { git = "https://github.com/StDenis1980/craft-libs", version = "0.1.0", rev = "34951f9c135c39ff7bf226c474f114a1c2b17add" }
 craft-jsonrpc = { git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "7c33613bb36839aa0d4a471174e29d14babd4b26" }
 # Nightly profile isolation, launch protocol, and security fence.
 craft-nightly = { git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "8945bdb09b36245a1d442438ce8876377ef430d0" }
@@ -99,6 +102,7 @@ pdfcraft-engine = { path = "crates/engine", version = "0.23.1" }
 pdfcraft-platform = { path = "crates/platform", version = "0.23.1" }
 pdfcraft-ui-egui = { path = "crates/ui-egui", version = "0.23.1" }
 pdfcraft-automation = { path = "crates/automation", version = "0.23.1", default-features = false }
+pdfcraft-assist = { path = "crates/assist", version = "0.23.1" }
 pdfcraft-prc = { package = "craft-prc", git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "7c33613bb36839aa0d4a471174e29d14babd4b26" }
 craft-prc = { git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "7c33613bb36839aa0d4a471174e29d14babd4b26" }
 pdfcraft-prc-render = { path = "crates/prc-render", version = "0.23.1" }
