@@ -63,8 +63,8 @@ craft-opc = { git = "https://github.com/storytold/craft-libs", version = "0.1.0"
 craft-mcp-server = { git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "7c33613bb36839aa0d4a471174e29d14babd4b26" }
 # Tinta fork: the built-in assistant is in StDenis1980/craft-libs only until storytold/craft-libs takes it. It shares no
 # types with the pin above (it declares its own `Tools`, which `craft_assist::mcp_tools!` forwards), so it needs no `rev` move.
-craft-assist = { git = "https://github.com/StDenis1980/craft-libs", version = "0.1.0", rev = "2090d27001761fc723c8e1dbf88a264319011d6f" }
-craft-assist-ui = { git = "https://github.com/StDenis1980/craft-libs", version = "0.1.0", rev = "2090d27001761fc723c8e1dbf88a264319011d6f" }
+craft-assist = { git = "https://github.com/StDenis1980/craft-libs", version = "0.1.0", rev = "f8783bd33a1996700b8d589805bfabf9c060fdb6" }
+craft-assist-ui = { git = "https://github.com/StDenis1980/craft-libs", version = "0.1.0", rev = "f8783bd33a1996700b8d589805bfabf9c060fdb6" }
 craft-jsonrpc = { git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "7c33613bb36839aa0d4a471174e29d14babd4b26" }
 # Nightly profile isolation, launch protocol, and security fence.
 craft-nightly = { git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "8945bdb09b36245a1d442438ce8876377ef430d0" }
