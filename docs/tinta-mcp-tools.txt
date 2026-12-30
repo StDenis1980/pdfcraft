@@ -201,6 +201,7 @@ page_template_set_hidden	changes_document,reads_document
 page_template_spawn	changes_document,reads_document
 page_templates	reads_document
 page_transition_set	changes_document,reads_document
+page_trim_margins	changes_document,reads_document
 pdfa_convert	changes_document,reads_document
 pdfa_verify	reads_document
 print_color_profiles	reads_disk
