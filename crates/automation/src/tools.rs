@@ -375,7 +375,7 @@ pub fn tools() -> Vec<ToolDef> {
         t("page_reverse", "Reverse pages", "Reverse the order of pages among the positions they occupy: the listed pages (at least two), or the whole document when pages is omitted. Undoable.")
             .cmd("page.reverse")
             .with(schema(json!({ "doc": doc(), "pages": pages("to reverse (default: all)") }), &["doc"])),
-        t("page_trim_margins", "Remove white margins", "Crop each listed page (default: all) to the area that has marks on it, plus a few points of room. A blank page or one with no white edge is left as it is. Sets the crop box; undoable in one step.")
+        t("page_trim_margins", "Remove white margins", "Crop each listed page (default: all) to the area that has marks on it, plus a few points of room. A blank page or one with no white edge is left as it is; unreadable_pages lists pages that could not be drawn to measure (also left as they are). Sets the crop box; undoable in one step.")
             .cmd("page.trim_margins")
             .with(schema(json!({ "doc": doc(), "pages": pages("to trim (default: all)") }), &["doc"])),
         t("page_insert_blank", "Insert a blank page", "Insert a blank page so it becomes page `at`. Size defaults to the neighbouring page. Undoable.")

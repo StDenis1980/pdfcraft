@@ -746,9 +746,11 @@ impl Automation {
     /// `page_trim_margins`: crop `pages` to their marks.
     pub(crate) fn trim_margins(&mut self, a: &Args, pages: &[usize]) -> Result<Value> {
         let id = self.doc(a)?.id;
-        let trimmed = self.session.trim_white_margins(id, pages).map_err(failed)?;
+        let plan = self.session.trim_white_margins(id, pages).map_err(failed)?;
         let mut out = self.applied(a)?;
-        out["trimmed_pages"] = json!(trimmed);
+        out["trimmed_pages"] = json!(plan.trimmed);
+        // Say so rather than pass a page that could not be measured off as having no margin.
+        out["unreadable_pages"] = json!(plan.unreadable.iter().map(|p| p + 1).collect::<Vec<_>>());
         Ok(out)
     }
 

@@ -18894,11 +18894,12 @@ fn save_as_pdfa_redraws_checkbox_marks_without_the_dingbats_font() {
 fn removing_white_margins_crops_to_the_text_in_one_undo_step() {
     let (mut s, id) = session_with(2);
     let before = s.get(id).unwrap().info.pages[0].clone();
-    assert_eq!(s.trim_white_margins(id, &[0]).unwrap(), 1);
+    let plan = s.trim_white_margins(id, &[0, 99]).unwrap();
+    assert_eq!((plan.trimmed, plan.unreadable.len()), (1, 0));
     let d = s.get(id).unwrap();
     assert_eq!(d.can_undo(), Some("Remove white margins"));
     let after = &d.info.pages[0];
     assert!(after.width < before.width && after.height < before.height, "the page shrinks to its marks");
     assert_eq!(d.info.pages[1].width, before.width, "other pages are untouched");
-    assert_eq!(s.trim_white_margins(id, &[0]).unwrap(), 0, "a trimmed page has nothing left to trim");
+    assert_eq!(s.trim_white_margins(id, &[0]).unwrap().trimmed, 0, "a trimmed page has nothing left to trim");
 }
