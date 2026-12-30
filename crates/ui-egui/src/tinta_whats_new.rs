@@ -1,4 +1,4 @@
-//! Tinta Office: the "What's new in Preview 5" window. The desktop app turns it on with its
+//! Tinta Office: the "What's new in Preview 6" window. The desktop app turns it on with its
 //! settings folder ([`enable`]); it then opens by itself once, the first time this release starts
 //! (a small file in that folder remembers it, [`SEEN_FILE`]), and again whenever the What's new
 //! command asks ([`request`]). Close, Esc or a click outside closes it. Without [`enable`]
@@ -19,7 +19,7 @@ use craft::ui::dialog::BlockingOverlay;
 use egui::{Align, Color32, CornerRadius, FontId, Frame, Id, Layout, Margin, RichText, Sense, Stroke, pos2, vec2};
 
 /// The release this list describes. A later release's list opens by itself once again.
-pub const RELEASE: &str = "preview-5";
+pub const RELEASE: &str = "preview-6";
 /// In the settings folder: the release whose list already opened by itself.
 pub const SEEN_FILE: &str = "tinta-whats-new.txt";
 /// The app the list is about.
@@ -357,18 +357,22 @@ const EN: List = List {
     intro: "A test version: work on copies of your documents.",
     items: &[
         (
-            "New interface",
-            "Tinta PDF moves to the original project's new interface: tabs like a web browser's, which you can group and pin, and a command palette that finds any command.",
+            "Editing text",
+            "When you edit a paragraph already in the PDF, Tinta PDF picks the closest typeface if the original is missing, and warns you when the change doesn't fit or covers other text. Editing is still limited.",
         ),
-        ("Selected text", "The actions for selected text are compact icon buttons that open at the end of the selection."),
-        ("Deleting pages", "Tinta PDF asks before it deletes pages."),
-        ("Printing", "Printer's marks and bleed can be printed on the sheets."),
         (
-            "Bookmarks and accessibility",
-            "Tinta PDF can suggest an outline of bookmarks for you to review, and automatic tagging marks running headers, footers and page numbers so screen readers skip them.",
+            "Archiving (PDF/A)",
+            "Save as PDF/A now embeds missing fonts and fixes more forms and colours, and the check explains in more detail what is wrong.",
         ),
-        ("Forms", "Dynamic XFA forms lay out and run their scripts more faithfully."),
-        ("Linux", "Pinch to zoom works on Wayland touchpads."),
+        ("Search in a folder", "Find a phrase in every PDF of a folder without opening them. Search also ignores accents."),
+        ("Arranging objects", "Align and distribute selected objects, show a grid and snap to it, and turn a picture by any angle."),
+        ("Text recognition", "Scanned pages can be read in Portuguese, Dutch, Swedish, Czech and Danish too."),
+        ("Comments and numbering", "Hide comments by kind, and remove Bates numbering."),
+        (
+            "Keyboard shortcuts and settings",
+            "Change any keyboard shortcut in the settings, and save all your settings to a file to bring them back after a reinstall or on another computer.",
+        ),
+        ("Cleaner look", "Buttons without outlines, more room between controls and new app icons."),
     ],
 };
 
@@ -377,18 +381,25 @@ const ES: List = List {
     intro: "Versión de prueba: úsela con copias de sus documentos.",
     items: &[
         (
-            "Nueva interfaz",
-            "Tinta PDF pasa a la nueva interfaz del proyecto original: pestañas como las de un navegador, que se pueden agrupar y fijar, y una paleta de comandos que encuentra cualquier comando.",
+            "Editar texto",
+            "Al editar un párrafo que ya está en el PDF, Tinta PDF elige la letra más parecida si falta la original y avisa si el cambio no cabe o tapa otro texto. La edición todavía es limitada.",
         ),
-        ("Texto seleccionado", "Las acciones para el texto seleccionado son botones con iconos compactos que se abren al final de la selección."),
-        ("Eliminar páginas", "Tinta PDF pregunta antes de eliminar páginas."),
-        ("Imprimir", "Se pueden imprimir marcas de impresión y sangrado en las hojas."),
         (
-            "Marcadores y accesibilidad",
-            "Tinta PDF puede proponer un esquema de marcadores para que lo revise, y el etiquetado automático marca encabezados, pies y números de página para que los lectores de pantalla los omitan.",
+            "Archivar (PDF/A)",
+            "Guardar como PDF/A incrusta ahora las fuentes que faltan y corrige más formularios y colores, y la comprobación explica con más detalle qué falla.",
         ),
-        ("Formularios", "Los formularios XFA dinámicos se maquetan y ejecutan sus guiones con más fidelidad."),
-        ("Linux", "El gesto de pellizcar para hacer zoom funciona en los paneles táctiles con Wayland."),
+        ("Buscar en una carpeta", "Encuentre una frase en todos los PDF de una carpeta sin abrirlos. La búsqueda tampoco distingue los acentos."),
+        (
+            "Colocar objetos",
+            "Alinee y distribuya los objetos seleccionados, muestre una cuadrícula y ajústelos a ella, y gire una imagen con cualquier ángulo.",
+        ),
+        ("Reconocimiento de texto", "Las páginas escaneadas también se pueden leer en portugués, neerlandés, sueco, checo y danés."),
+        ("Comentarios y numeración", "Oculte los comentarios por tipo y quite la numeración Bates."),
+        (
+            "Atajos de teclado y ajustes",
+            "Cambie cualquier atajo de teclado en los ajustes y guarde toda su configuración en un archivo para recuperarla tras reinstalar o en otro equipo.",
+        ),
+        ("Aspecto más limpio", "Botones sin contorno, más espacio entre los controles y nuevos iconos de la aplicación."),
     ],
 };
 
@@ -397,22 +408,29 @@ const UK: List = List {
     intro: "Тестова версія: працюйте з копіями документів.",
     items: &[
         (
-            "Новий інтерфейс",
-            "Tinta PDF переходить на новий інтерфейс оригінального проєкту: вкладки як у браузері, які можна групувати й закріплювати, і палітра команд, що знаходить будь-яку команду.",
+            "Редагування тексту",
+            "Коли ви редагуєте абзац, що вже є в PDF, Tinta PDF добирає найближчий шрифт, якщо оригінального немає, і попереджає, коли зміна не вміщується чи закриває інший текст. Редагування поки обмежене.",
         ),
-        ("Виділений текст", "Дії з виділеним текстом тепер компактні кнопки-значки, що з'являються в кінці виділення."),
-        ("Видалення сторінок", "Tinta PDF питає, перш ніж видалити сторінки."),
-        ("Друк", "На аркушах можна друкувати мітки друкарні й виліт."),
         (
-            "Закладки й доступність",
-            "Tinta PDF може запропонувати структуру закладок, яку ви переглянете, а автоматичне тегування позначає колонтитули й номери сторінок, щоб програми читання з екрана їх пропускали.",
+            "Архівування (PDF/A)",
+            "Збереження в PDF/A тепер вбудовує відсутні шрифти й виправляє більше форм і кольорів, а перевірка докладніше пояснює, що не так.",
         ),
-        ("Форми", "Динамічні форми XFA точніше розкладаються й виконують свої скрипти."),
-        ("Linux", "Масштабування щипком працює на тачпадах у Wayland."),
+        ("Пошук у теці", "Знаходьте фразу в усіх PDF теки, не відкриваючи їх. Пошук також не зважає на діакритичні знаки."),
+        (
+            "Розташування об'єктів",
+            "Вирівнюйте й розподіляйте виділені об'єкти, вмикайте сітку з прив'язкою та повертайте зображення на будь-який кут.",
+        ),
+        ("Розпізнавання тексту", "Скановані сторінки тепер читаються також португальською, нідерландською, шведською, чеською та данською."),
+        ("Коментарі й нумерація", "Ховайте коментарі за типом і прибирайте нумерацію Бейтса."),
+        (
+            "Клавіші й налаштування",
+            "Змінюйте будь-яке комбінацію клавіш у налаштуваннях і зберігайте всі налаштування у файл, щоб повернути їх після перевстановлення чи на іншому комп'ютері.",
+        ),
+        ("Чистіший вигляд", "Кнопки без обведення, більше простору між елементами й нові значки застосунку."),
     ],
 };
 
-pub const TITLE: &str = "What's new in Preview 5";
+pub const TITLE: &str = "What's new in Preview 6";
 pub const CLOSE: &str = "Close";
 /// The command's name in menus and on buttons.
 pub const MENU: &str = "What's new";
@@ -438,19 +456,19 @@ pub fn tr(lang: &str, text: &'static str) -> &'static str {
 
 /// Each language's translations, in the order of [`STRINGS`].
 const TRANSLATIONS: &[(&str, [&str; 3])] = &[
-    ("es", ["Novedades de la vista previa 5", "Cerrar", "Novedades"]),
-    ("ca", ["Novetats de la vista prèvia 5", "Tanca", "Novetats"]),
-    ("gl", ["Novidades da vista previa 5", "Pechar", "Novidades"]),
-    ("eu", ["5. aurrebistako berrikuntzak", "Itxi", "Berrikuntzak"]),
-    ("uk", ["Що нового в попередній версії 5", "Закрити", "Що нового"]),
-    ("it", ["Novità dell'anteprima 5", "Chiudi", "Novità"]),
-    ("fr", ["Nouveautés de la préversion 5", "Fermer", "Nouveautés"]),
-    ("de", ["Neu in Vorschau 5", "Schließen", "Neuigkeiten"]),
-    ("pl", ["Co nowego w wersji zapoznawczej 5", "Zamknij", "Co nowego"]),
-    ("ro", ["Noutăți în versiunea de previzualizare 5", "Închide", "Noutăți"]),
-    ("cs", ["Novinky v náhledové verzi 5", "Zavřít", "Novinky"]),
-    ("lt", ["Kas naujo 5-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
-    ("pt-pt", ["Novidades da versão de antevisão 5", "Fechar", "Novidades"]),
+    ("es", ["Novedades de la vista previa 6", "Cerrar", "Novedades"]),
+    ("ca", ["Novetats de la vista prèvia 6", "Tanca", "Novetats"]),
+    ("gl", ["Novidades da vista previa 6", "Pechar", "Novidades"]),
+    ("eu", ["6. aurrebistako berrikuntzak", "Itxi", "Berrikuntzak"]),
+    ("uk", ["Що нового в попередній версії 6", "Закрити", "Що нового"]),
+    ("it", ["Novità dell'anteprima 6", "Chiudi", "Novità"]),
+    ("fr", ["Nouveautés de la préversion 6", "Fermer", "Nouveautés"]),
+    ("de", ["Neu in Vorschau 6", "Schließen", "Neuigkeiten"]),
+    ("pl", ["Co nowego w wersji zapoznawczej 6", "Zamknij", "Co nowego"]),
+    ("ro", ["Noutăți în versiunea de previzualizare 6", "Închide", "Noutăți"]),
+    ("cs", ["Novinky v náhledové verzi 6", "Zavřít", "Novinky"]),
+    ("lt", ["Kas naujo 6-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
+    ("pt-pt", ["Novidades da versão de antevisão 6", "Fechar", "Novidades"]),
 ];
 
 #[cfg(test)]
@@ -484,7 +502,7 @@ mod tests {
         assert!(remember(&dir));
         assert!(seen(&dir));
         // An older release's mark: the new list is due again.
-        assert!(std::fs::write(dir.join(SEEN_FILE), "preview-4").is_ok());
+        assert!(std::fs::write(dir.join(SEEN_FILE), "preview-5").is_ok());
         assert!(!seen(&dir));
         let _ = std::fs::remove_dir_all(&dir);
     }

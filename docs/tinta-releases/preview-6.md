@@ -1,0 +1,56 @@
+# Tinta PDF — Preview 6
+
+> **Status:** 2026-12-30 · notes for the Preview 6 release of 5 January 2027, version 0.24.0 · **Revision history:** 2026-12-30 created with the What's new window's list; what merges before the freeze of 3 January is added then.
+
+Release notes for the GitHub release and the site, in Spanish, Ukrainian and English. Changes since Preview 5 (15 December 2026). Unsigned test build: Windows SmartScreen warns before installing.
+
+## Español
+
+**Tinta PDF — vista previa 6.** Versión de prueba: úsela con copias de sus documentos.
+
+Novedades:
+
+- **Editar texto:** Al editar un párrafo que ya está en el PDF, Tinta PDF elige la letra más parecida si falta la original y avisa si el cambio no cabe o tapa otro texto. La edición todavía es limitada.
+- **Archivar (PDF/A):** Guardar como PDF/A incrusta ahora las fuentes que faltan y corrige más formularios y colores, y la comprobación explica con más detalle qué falla.
+- **Buscar en una carpeta:** Encuentre una frase en todos los PDF de una carpeta sin abrirlos. La búsqueda tampoco distingue los acentos.
+- **Colocar objetos:** Alinee y distribuya los objetos seleccionados, muestre una cuadrícula y ajústelos a ella, y gire una imagen con cualquier ángulo.
+- **Reconocimiento de texto:** Las páginas escaneadas también se pueden leer en portugués, neerlandés, sueco, checo y danés.
+- **Comentarios y numeración:** Oculte los comentarios por tipo y quite la numeración Bates.
+- **Atajos de teclado y ajustes:** Cambie cualquier atajo de teclado en los ajustes y guarde toda su configuración en un archivo para recuperarla tras reinstalar o en otro equipo.
+- **Aspecto más limpio:** Botones sin contorno, más espacio entre los controles y nuevos iconos de la aplicación.
+
+Limitaciones conocidas: La conversión de Word, Excel y PowerPoint depende de Tinta Texto, Calculo y Presenta (todavía en vista previa); no hay firma con DNIe todavía.
+
+## Українська
+
+**Tinta PDF — попередня версія 6.** Тестова версія: працюйте з копіями документів.
+
+Що нового:
+
+- **Редагування тексту:** Коли ви редагуєте абзац, що вже є в PDF, Tinta PDF добирає найближчий шрифт, якщо оригінального немає, і попереджає, коли зміна не вміщується чи закриває інший текст. Редагування поки обмежене.
+- **Архівування (PDF/A):** Збереження в PDF/A тепер вбудовує відсутні шрифти й виправляє більше форм і кольорів, а перевірка докладніше пояснює, що не так.
+- **Пошук у теці:** Знаходьте фразу в усіх PDF теки, не відкриваючи їх. Пошук також не зважає на діакритичні знаки.
+- **Розташування об'єктів:** Вирівнюйте й розподіляйте виділені об'єкти, вмикайте сітку з прив'язкою та повертайте зображення на будь-який кут.
+- **Розпізнавання тексту:** Скановані сторінки тепер читаються також португальською, нідерландською, шведською, чеською та данською.
+- **Коментарі й нумерація:** Ховайте коментарі за типом і прибирайте нумерацію Бейтса.
+- **Клавіші й налаштування:** Змінюйте будь-яке комбінацію клавіш у налаштуваннях і зберігайте всі налаштування у файл, щоб повернути їх після перевстановлення чи на іншому комп'ютері.
+- **Чистіший вигляд:** Кнопки без обведення, більше простору між елементами й нові значки застосунку.
+
+Відомі обмеження: Перетворення Word, Excel і PowerPoint залежить від Tinta Texto, Calculo і Presenta (ще попередні версії); підпису DNIe поки немає.
+
+## English
+
+**Tinta PDF — Preview 6.** A test version: work on copies of your documents.
+
+What's new:
+
+- **Editing text:** When you edit a paragraph already in the PDF, Tinta PDF picks the closest typeface if the original is missing, and warns you when the change doesn't fit or covers other text. Editing is still limited.
+- **Archiving (PDF/A):** Save as PDF/A now embeds missing fonts and fixes more forms and colours, and the check explains in more detail what is wrong.
+- **Search in a folder:** Find a phrase in every PDF of a folder without opening them. Search also ignores accents.
+- **Arranging objects:** Align and distribute selected objects, show a grid and snap to it, and turn a picture by any angle.
+- **Text recognition:** Scanned pages can be read in Portuguese, Dutch, Swedish, Czech and Danish too.
+- **Comments and numbering:** Hide comments by kind, and remove Bates numbering.
+- **Keyboard shortcuts and settings:** Change any keyboard shortcut in the settings, and save all your settings to a file to bring them back after a reinstall or on another computer.
+- **Cleaner look:** Buttons without outlines, more room between controls and new app icons.
+
+Known limitations: Word, Excel and PowerPoint conversion depends on Tinta Texto, Calculo and Presenta (still previews); no DNIe signing yet.
