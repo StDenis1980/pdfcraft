@@ -334,7 +334,8 @@ pub fn tools() -> Vec<ToolDef> {
             .cmd("page.rotate")
             .with(schema(
                 json!({
-                    "doc": doc(), "pages": pages("to rotate (default: all)"), "degrees": { "type": "integer" },
+                    "doc": doc(), "pages": pages("to rotate (default: all)"),
+                    "degrees": { "type": "integer", "description": "A multiple of 90: 90 turns clockwise, -90 counter-clockwise, 180 upside down." },
                     "subset": { "type": "string", "enum": ["all", "even", "odd"] },
                     "orientation": { "type": "string", "enum": ["all", "landscape", "portrait"] },
                 }),
