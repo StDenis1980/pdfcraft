@@ -743,6 +743,15 @@ impl Automation {
         self.applied(a)
     }
 
+    /// `page_trim_margins`: crop `pages` to their marks.
+    pub(crate) fn trim_margins(&mut self, a: &Args, pages: &[usize]) -> Result<Value> {
+        let id = self.doc(a)?.id;
+        let trimmed = self.session.trim_white_margins(id, pages).map_err(failed)?;
+        let mut out = self.applied(a)?;
+        out["trimmed_pages"] = json!(trimmed);
+        Ok(out)
+    }
+
     /// `text_prepare`: make a page's grouped text editable, with what that edit itself prepared,
     /// repaired and left grouped.
     pub(crate) fn prepare_text(&mut self, a: &Args, page: usize) -> Result<Value> {

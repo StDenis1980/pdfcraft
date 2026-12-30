@@ -808,6 +808,19 @@ impl PdfCraftApp {
                 }
                 self.notify_tr("Drag a rectangle on a page to crop it; double-click a page for Set Page Boxes");
             }
+            "page.trim_margins" => {
+                let Some(i) = active else { return Some(true) };
+                let id = self.views[i].id;
+                let count = self.views[i].page_count();
+                let pages = if targets.is_empty() { (0..count).collect() } else { targets };
+                match self.session.trim_white_margins_edit(id, &pages) {
+                    Ok(None) => self.notify_tr("No white margins to remove"),
+                    Ok(Some((edit, _))) => {
+                        self.apply_edit(ctx, edit);
+                    }
+                    Err(e) => self.notify_fmt("Couldn't remove the margins: {e}", &[("e", &e.to_string())]),
+                }
+            }
             "page.boxes" => self.open_page_boxes(ctx, false),
             "page.scale" => self.open_page_scale(ctx),
             "page.extract" => self.open_extract(ctx),

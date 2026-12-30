@@ -205,6 +205,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 items: &[
                     item("Set page boxes", "square-dashed-mouse-pointer", "page.boxes", Ready),
                     item("Crop pages", "crop", "page.crop", Ready),
+                    item("Remove white margins", "crop", "page.trim_margins", Ready),
                     item("Scale pages", "maximize", "page.scale", Ready),
                     item("Duplicate pages", "copy-plus", "page.duplicate", Ready),
                     item("Reverse pages", "swap_vertical", "page.reverse", Ready),

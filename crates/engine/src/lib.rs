@@ -15,6 +15,7 @@
 pub mod actions;
 pub mod align;
 pub mod autotag;
+mod trim_margins;
 pub use pdfcraft_brand as brand;
 mod bates_files;
 pub use bates_files::{BATES_AFFIX_CHARS, BATES_MAX_BYTES, BATES_MAX_DIGITS, BATES_MAX_FILES, BatesError, BatesFormat, BatesSpan};

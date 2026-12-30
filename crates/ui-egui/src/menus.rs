@@ -193,6 +193,7 @@ const PAGES: &[&str] = &[
     "page.reverse",
     SEP,
     "page.crop",
+    "page.trim_margins",
     "page.boxes",
     "page.scale",
     "page.number",

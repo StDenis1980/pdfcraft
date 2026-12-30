@@ -3297,11 +3297,11 @@ title = "Remove white margins"
 area = "D"
 tier = "P2"
 milestone = "M4"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "shipped"
+commands = ["page.trim_margins"]
+tools = ["page_trim_margins"]
+evidence = ["crates/engine/src/tests.rs::removing_white_margins_crops_to_the_text_in_one_undo_step"]
+notes = "Pages ▸ Remove white margins crops the chosen pages (default all) to their marks plus 3 pt; the crop box is set, so Set Page Boxes can undo it."
 
 [[feature]]
 id = "organize.change-page-size"
