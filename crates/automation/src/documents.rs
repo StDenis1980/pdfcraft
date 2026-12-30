@@ -260,6 +260,13 @@ impl Automation {
         Ok(doc)
     }
 
+    /// Opens `bytes` as an unsaved document without touching the disk, for a host that already
+    /// holds the file (the built-in assistant's copy of the open document). `None` as the
+    /// password opens only an unprotected file. Returns the document's id.
+    pub fn open_bytes(&mut self, name: &str, bytes: Arc<Vec<u8>>) -> Result<DocId> {
+        self.session.open(name, None, bytes, None).map_err(failed)
+    }
+
     pub(crate) fn doc_open(&mut self, a: &Args) -> Result<Value> {
         let requested = a.str("path")?;
         // `manual.pdf#nameddest=Intro`, as a help system starts a PDF reader (#3425): the file under

@@ -486,6 +486,7 @@ impl PdfCraftApp {
             compare_old: None,
             compare_pages: String::new(),
             compare: None,
+            assist: Default::default(),
             js_console: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             script_pending: None,
