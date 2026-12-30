@@ -23,6 +23,8 @@ pub struct AssistState {
     consent: Option<Ask>,
     /// The pass the panel was last drawn in, to focus the request line when it opens.
     last_pass: u64,
+    /// The egui pass in which the panel opened: the request line asks for focus in every call of it.
+    focus_pass: u64,
     /// The egui pass the panel body last ran in, and how many times in it.
     body_pass: u64,
     body_calls: u8,
@@ -90,12 +92,19 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     // the two passes' widget ids apart.
     craft::ui::layout_components::Stack::new().fill_width().show(ui, |ui, _| {
         // The assistant's parts are plain egui widgets, which take their ids from their place: the
-        // pass that measures and the pass that draws would claim the same ones. The call's number
-        // in this egui pass keeps them apart, and the drawn call is always the same one.
-        let pass = ui.ctx().cumulative_pass_nr();
-        let call = if app.assist.body_pass == pass { app.assist.body_calls + 1 } else { 0 };
-        app.assist.body_pass = pass;
-        app.assist.body_calls = call;
+        // calls that measure and the one that draws would claim the same ones. The host measures
+        // in several sizing passes right after it opens and draws in one: only the measuring
+        // calls are numbered (from 1 in the egui pass), the drawing call is always 0, so the
+        // drawn widgets keep their ids from pass to pass and a focused field stays focused.
+        let call = if ui.is_sizing_pass() {
+            let pass = ui.ctx().cumulative_pass_nr();
+            let call = if app.assist.body_pass == pass { app.assist.body_calls.saturating_add(1) } else { 1 };
+            app.assist.body_pass = pass;
+            app.assist.body_calls = call;
+            call
+        } else {
+            0
+        };
         ui.push_id(("assistant-panel", call), |ui| {
             themed(ui);
             panel_body(app, ui);
@@ -132,8 +141,13 @@ fn panel_body(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let look = Look { tr: &tr, palette: palette(ui) };
     let pass = ui.ctx().cumulative_pass_nr();
     if app.assist.last_pass + 1 < pass {
-        app.assist.panel.prompt.focus();
+        app.assist.focus_pass = pass;
         app.assist.chips_for = None;
+    }
+    // The host measures the body and then draws it in the same pass, and a focus request is used
+    // up by the first call: ask again in the second, or the drawn field never gets it.
+    if app.assist.focus_pass == pass {
+        app.assist.panel.prompt.focus();
     }
     app.assist.last_pass = pass;
     if app.assist.assistant().is_none() {
@@ -318,4 +332,35 @@ pub(crate) fn settings_section(ui: &mut egui::Ui, section: &mut SettingsSection,
         save(assistant);
     }
     changed
+}
+
+#[cfg(test)]
+mod tests {
+    use egui_kittest::Harness;
+
+    use crate::PdfCraftApp;
+
+    /// Text typed right after the assistant panel opens lands in its request line, first letter included.
+    #[test]
+    fn text_typed_after_the_panel_opens_keeps_its_first_letter() {
+        let settings = craft_assist::AssistSettings::from_json(
+            r#"{"version":1,"enabled":true,"active":"x","connections":[{"id":"x","label":"Local model","kind":"open_ai_compatible","endpoint":"http://127.0.0.1:11434/v1","model":"m","needs_key":false}]}"#,
+        )
+        .unwrap();
+        let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+            PdfCraftApp::install_runtime(&cc.egui_ctx);
+            let mut app = PdfCraftApp::new(&cc.egui_ctx);
+            app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+            let pdf = pdfcraft_engine::Session::new().create_from_text("t", "Some words").unwrap().to_vec();
+            app.open_bytes(&egui::Context::default(), "a.pdf", None, pdf).unwrap();
+            app.set_option(&egui::Context::default(), "panel", "assistant").unwrap();
+            app.assist.assistant =
+                Some(craft_assist::Assistant::with_https(settings.clone(), std::sync::Arc::new(craft_assist::MemoryKeys::default())));
+            app
+        });
+        h.run_steps(8);
+        h.input_mut().events.push(egui::Event::Text("Привіт світ".into()));
+        h.run_steps(4);
+        assert_eq!(h.state().assist.panel.prompt.text, "Привіт світ");
+    }
 }
