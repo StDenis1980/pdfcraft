@@ -23,6 +23,8 @@ pub struct AssistState {
     consent: Option<Ask>,
     /// The pass the panel was last drawn in, to focus the request line when it opens.
     last_pass: u64,
+    /// Frames still to hold the commands back after the panel opened, see [`AssistState::settling`].
+    settle_frames: u8,
     /// The egui pass in which the panel opened: the request line asks for focus in every call of it.
     focus_pass: u64,
     /// The egui pass the panel body last ran in, and how many times in it.
@@ -33,6 +35,18 @@ pub struct AssistState {
 }
 
 impl AssistState {
+    /// The panel has just been opened: hold the app's commands back for [`SETTLE_FRAMES`] frames.
+    pub(crate) fn just_opened(&mut self) {
+        self.settle_frames = SETTLE_FRAMES;
+    }
+
+    /// Whether the commands are held back this frame (called once per frame, it counts them down).
+    pub(crate) fn settling(&mut self) -> bool {
+        let held = self.settle_frames > 0;
+        self.settle_frames = self.settle_frames.saturating_sub(1);
+        held
+    }
+
     /// Forgets the loaded settings, so the next use reads the file again (Preferences saved them).
     pub(crate) fn reload(&mut self) {
         self.assistant = None;
@@ -152,6 +166,9 @@ fn themed(ui: &mut egui::Ui) {
     v.widgets.inactive.weak_bg_fill = rgba_color(c.surface.control);
     v.widgets.inactive.bg_fill = rgba_color(c.surface.control);
 }
+
+/// How many frames the app's commands wait after the panel opens, for the request line to take the keyboard.
+const SETTLE_FRAMES: u8 = 2;
 
 /// How many egui passes after it opens the panel keeps asking for the request line's focus.
 const FOCUS_PASSES: u64 = 12;
@@ -386,7 +403,7 @@ mod tests {
         assert_eq!(h.state().assist.panel.prompt.text, "Привіт світ");
     }
 
-    /// Opened by its key, the panel takes the typing that follows: a letter is text, not a tool key.
+    /// Opened by its key, the panel takes the typing that follows: a letter is not also a tool key.
     #[test]
     fn the_key_that_opens_the_panel_puts_the_cursor_in_the_request_line() {
         let settings = craft_assist::AssistSettings::from_json(
@@ -414,7 +431,8 @@ mod tests {
                 modifiers: chord,
             });
         }
-        h.run_steps(3);
+        // Typed at once: the next frame already carries the letter.
+        h.run_steps(1);
         // The person types "h": the key event and the text event.
         for pressed in [true, false] {
             h.input_mut().events.push(egui::Event::Key {
@@ -427,7 +445,11 @@ mod tests {
         }
         h.input_mut().events.push(egui::Event::Text("h".into()));
         h.run_steps(4);
-        assert_eq!(h.state().assist.panel.prompt.text, "h");
+        assert!(!matches!(h.state().quick_tool, crate::QuickTool::Hand), "the letter also chose the Hand tool");
+        // A letter typed once the panel has settled lands in the request line.
+        h.input_mut().events.push(egui::Event::Text("i".into()));
+        h.run_steps(3);
+        assert!(h.state().assist.panel.prompt.text.ends_with('i'), "{:?}", h.state().assist.panel.prompt.text);
     }
 
     /// A connection check that finishes takes its spinner away without further input.

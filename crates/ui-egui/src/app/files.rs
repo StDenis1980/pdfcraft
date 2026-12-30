@@ -32,7 +32,12 @@ impl PdfCraftApp {
     pub(crate) fn set_right(&mut self, panel: Option<RightPanel>) {
         use crate::side_panels::{PanelId, set_panel_visible};
         match panel {
-            Some(panel) => set_panel_visible(self, PanelId::from(panel), true),
+            Some(panel) => {
+                if panel == RightPanel::Assistant && self.right() != Some(panel) {
+                    self.assist.just_opened();
+                }
+                set_panel_visible(self, PanelId::from(panel), true)
+            }
             None => {
                 if let Some(open) = self.right() {
                     set_panel_visible(self, PanelId::from(open), false);
