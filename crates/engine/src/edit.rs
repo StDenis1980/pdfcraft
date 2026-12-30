@@ -752,6 +752,12 @@ pub enum Edit {
     Protect(Protection),
     /// Remove password security (needs the owner password).
     RemoveProtection,
+    /// Take the whole document from `bytes`, a PDF that began as this one (the built-in assistant
+    /// edits a copy and hands the result back). Nothing but what `bytes` holds is kept; undo
+    /// returns the document as it was. Not for files from elsewhere: use Insert Pages for those.
+    ReplaceDocument {
+        bytes: Arc<Vec<u8>>,
+    },
     /// Several edits applied as one undoable step (all or nothing).
     Batch {
         label: String,

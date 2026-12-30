@@ -195,6 +195,7 @@ pub(crate) fn check_permission(edit: &Edit, p: &pdfcraft_cos::Permissions) -> Re
         | Edit::EditPageImage { .. }
         | Edit::Flatten { .. }
         | Edit::FlattenFillSign
+        | Edit::ReplaceDocument { .. }
         // It changes the pages' content, not only which pages there are (Table 22, bit 4).
         | Edit::ScalePages { .. } => {
             if p.modify() {
@@ -692,6 +693,12 @@ pub(crate) fn run_edit(doc: &mut pdfcraft_cos::Document, edit: &Edit, cx: &mut E
             pdfcraft_organize::insert_blank_page(doc, *at, *width, *height)?;
         }
         Edit::SetInfo { key, value } => pdfcraft_organize::set_info(doc, key, value)?,
+        Edit::ReplaceDocument { bytes } => {
+            let replacement = std::panic::catch_unwind(|| pdfcraft_cos::Document::open(bytes.clone()))
+                .map_err(|_| EditError::Reopen("the replacement could not be read".into()))?
+                .map_err(|e| EditError::Reopen(e.to_string()))?;
+            *doc = replacement;
+        }
         Edit::DuplicatePages { pages, at } => {
             // A copy of a page cannot be tied back to the marks an earlier redaction of this edit
             // applied: text put back under a mark would sit on the copy, unchecked. Fail closed.
