@@ -4,6 +4,7 @@ use super::{Edit, FillMark, ImageEdit, Label, LineEnding, MarkKind, Markup, Page
 /// here: its wording is only the hole, because a batch carries its name as text (see
 /// [`BATCH_LABELS`]).
 pub const EDIT_LABELS: &[&str] = &[
+    "Replace the document",
     "Rotate page",
     "Change tag properties",
     "Rotate pages",
@@ -384,6 +385,7 @@ impl Edit {
             Edit::RemoveProtection => Label::of("Remove security"),
             // A batch carries its own name, already worded by whoever built it.
             // A batch carries its name as text, so the wording is only the hole (see `BATCH_LABELS`).
+            Edit::ReplaceDocument { .. } => Label::of("Replace the document"),
             Edit::Batch { label, .. } => Label::with("{batch}", label.as_str()),
         }
     }

@@ -1,0 +1,24 @@
+[package]
+name = "pdfcraft-assist"
+description = "The built-in assistant of Tinta PDF: the adapter that lets craft-assist work on a copy of the open PDF through a vetted set of automation tools, and apply the result as one undo step"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pdfcraft-engine = { workspace = true }
+pdfcraft-automation = { workspace = true }
+craft-assist = { workspace = true }
+craft-mcp-server = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+pdfcraft-create = { workspace = true }
+pdfcraft-cos = { workspace = true }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

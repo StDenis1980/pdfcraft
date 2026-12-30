@@ -113,7 +113,13 @@ pub(crate) fn catalog(mac: bool, windows: bool) -> Result<AppCatalog, CommandDef
         push(def, Vec::new());
     }
     for (_, name, label) in PANELS {
-        push(CommandDef::new(menus::panel_command(name), *label, Scope::app()), Vec::new());
+        // The assistant opens with Ctrl+Shift+I (⌘⇧I on macOS), changeable like every key.
+        let keys = if *name == "assistant" {
+            menus::chord(pdfcraft_engine::commands::Shortcut { key: "I", command: true, mac_ctrl: false, shift: true }).into_iter().collect()
+        } else {
+            Vec::new()
+        };
+        push(CommandDef::new(menus::panel_command(name), *label, Scope::app()), keys);
     }
     // The platform catalogs have different bindings, so switching between them rebuilds the keymap.
     let catalog = AppCatalog::new(defs, u64::from(mac) | (u64::from(windows) << 1))?;

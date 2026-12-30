@@ -54,12 +54,25 @@ struct AgentsPart {
     saved: crate::agents::AgentPrefs,
     status: craft::automation::agents::AgentLinkStatus,
     mcp_flag: bool,
+    /// The built-in assistant's section under the agent settings: the page's own copy of its
+    /// settings, and whether the section changed them since the app last read the file.
+    assistant: Option<craft_assist::Assistant>,
+    assistant_section: craft_assist_ui::SettingsSection,
+    assistant_changed: bool,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl AgentsPart {
     fn new((saved, status, mcp_flag): (crate::agents::AgentPrefs, craft::automation::agents::AgentLinkStatus, bool)) -> Self {
-        let mut part = Self { draft: Default::default(), saved, status, mcp_flag };
+        let mut part = Self {
+            draft: Default::default(),
+            saved,
+            status,
+            mcp_flag,
+            assistant: None,
+            assistant_section: Default::default(),
+            assistant_changed: false,
+        };
         part.reset();
         part
     }
@@ -124,6 +137,7 @@ impl AgentsPart {
         if !self.mcp_flag {
             changed |= self.folder_rows(ui);
         }
+        self.assistant_changed |= crate::assistant::settings_section(ui, &mut self.assistant_section, &mut self.assistant);
         changed
     }
 
@@ -448,6 +462,13 @@ impl PdfCraftApp {
                     queue.push((key, colour));
                 }
             });
+        }
+        // The built-in assistant's settings were saved by the page: the panel reads them again.
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(agents) = session.agents.as_mut()
+            && std::mem::take(&mut agents.assistant_changed)
+        {
+            self.assist.reload();
         }
         if output.closed.is_none() {
             self.preferences = Some(session);
