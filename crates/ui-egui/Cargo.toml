@@ -70,7 +70,7 @@ craft-assist = { workspace = true, features = ["keyring"] }
 craft = { workspace = true, features = ["update", "platform-clipboard-system", "dialogs", "automation-agents", "control-agents"] }
 # Tinta Office: Preferences > AI Integrations adds this app's MCP server to Claude's settings (`dialogs/connect.rs`).
 # Its own rev: the crate needs nothing from the craft-libs line the other crates pin.
-craft-agent-connect = { git = "https://github.com/StDenis1980/craft-libs", rev = "c5e710d84613d3749529a55b604d1961c7946f36" }
+craft-agent-connect = { git = "https://github.com/StDenis1980/craft-libs", rev = "b0df340c3ff60b9c8ac2b70e1d58dfa815458e9c" }
 # Control-channel tokens.
 getrandom = "0.4"
 # Create ▸ Clipboard (images; already in the tree through egui-winit).
