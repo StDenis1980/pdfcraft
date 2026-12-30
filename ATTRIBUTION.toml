@@ -2319,3 +2319,108 @@ licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "File-type icon of the installed app: the ProgID's DefaultIcon on Windows, the hicolor mimetypes icon on Linux, CFBundleTypeIconFile on macOS"
 sha256 = "2c1b683376a54df103bf130ee68c3399d1e68b812139cb08c75a02a0022a2aea"
+
+[[asset]]
+path = "assets/icons/distribute-horizontal.svg"
+title = "Icon \"distribute-horizontal\""
+author = "PdfCraft contributors"
+source = "Contributor-original, drawn for this app in the style of the Lucide icons"
+licence = "MIT OR Apache-2.0"
+licence_file = "LICENSE-MIT"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "d734031992c365b976a418a6ff9800fe73de5b8212c022fce165c9773c2b6da9"
+
+[[asset]]
+path = "assets/icons/distribute-vertical.svg"
+title = "Icon \"distribute-vertical\""
+author = "PdfCraft contributors"
+source = "Contributor-original, drawn for this app in the style of the Lucide icons"
+licence = "MIT OR Apache-2.0"
+licence_file = "LICENSE-MIT"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "2256741ca618f86121474e5e63edb735013272bedecfbe9f0feb55318cb51f3a"
+
+[[asset]]
+path = "assets/icons/align-start-vertical.svg"
+title = "Lucide icon \"align-start-vertical\""
+author = "Lucide Contributors (portions Cole Bemis, Feather)"
+source = "https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-start-vertical.svg)"
+licence = "ISC AND MIT"
+licence_file = "assets/icons/LICENSE-lucide.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "a5bf9d91ab40dc7969dfdbfa6bae96146da73e47f2b46a374dda6986ba873814"
+
+
+[[asset]]
+path = "assets/icons/align-center-vertical.svg"
+title = "Lucide icon \"align-center-vertical\""
+author = "Lucide Contributors (portions Cole Bemis, Feather)"
+source = "https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-center-vertical.svg)"
+licence = "ISC AND MIT"
+licence_file = "assets/icons/LICENSE-lucide.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "0d99309669360d512f2cce24b0e5e832dba2be7d886f5f32118549fc4ff683e5"
+
+
+[[asset]]
+path = "assets/icons/align-end-vertical.svg"
+title = "Lucide icon \"align-end-vertical\""
+author = "Lucide Contributors (portions Cole Bemis, Feather)"
+source = "https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-end-vertical.svg)"
+licence = "ISC AND MIT"
+licence_file = "assets/icons/LICENSE-lucide.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "d6215e3a16d93ce38490f2ba34551c2ba648caa3b6778beea527521a1dd31910"
+
+
+[[asset]]
+path = "assets/icons/align-start-horizontal.svg"
+title = "Lucide icon \"align-start-horizontal\""
+author = "Lucide Contributors (portions Cole Bemis, Feather)"
+source = "https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-start-horizontal.svg)"
+licence = "ISC AND MIT"
+licence_file = "assets/icons/LICENSE-lucide.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "31d572d41f069d82524ce6dc45e0a11320c50318515f54edaf01719ccdd9c81a"
+
+
+[[asset]]
+path = "assets/icons/align-center-horizontal.svg"
+title = "Lucide icon \"align-center-horizontal\""
+author = "Lucide Contributors (portions Cole Bemis, Feather)"
+source = "https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-center-horizontal.svg)"
+licence = "ISC AND MIT"
+licence_file = "assets/icons/LICENSE-lucide.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "80b24241fe2c9086a064cb15c9ccc3fc9dbc74c8f6512abb22e9570dd9ca72b3"
+
+
+[[asset]]
+path = "assets/icons/align-end-horizontal.svg"
+title = "Lucide icon \"align-end-horizontal\""
+author = "Lucide Contributors (portions Cole Bemis, Feather)"
+source = "https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-end-horizontal.svg)"
+licence = "ISC AND MIT"
+licence_file = "assets/icons/LICENSE-lucide.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "d42a5c98d1cba82676b65f3ff7553c4f45fe498a1e884d1ada3e3534db1dc231"
+
+[[asset]]
+path = "assets/icons/grid-3x3.svg"
+title = "Lucide icon \"grid-3x3\""
+author = "Lucide Contributors (portions Cole Bemis, Feather)"
+source = "https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/grid-3x3.svg)"
+licence = "ISC AND MIT"
+licence_file = "assets/icons/LICENSE-lucide.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "e849d67e15acdd3ce106179cefdeb087e4a4c9ae04ee82bcdace60dedfed8c6b"
+

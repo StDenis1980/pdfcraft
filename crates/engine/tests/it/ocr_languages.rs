@@ -105,6 +105,10 @@ fn more_languages_are_read() {
         ("pt", "Não há ação sem coração"),
         ("fr", "Où est la gare? À côté du château"),
         ("de", "Größe und Übung für Straßen"),
+        ("nl", "De ruïne ligt naast het café"),
+        ("sv", "Räksmörgåsen smakar gött i Göteborg"),
+        ("cs", "Faktura za služby byla zaplacena včas"),
+        ("da", "Fakturaen blev betalt til tiden i København"),
     ] {
         let Some(read) = read_back(text, language) else { return };
         assert_eq!(read, text, "{language}");

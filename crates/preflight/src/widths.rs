@@ -111,29 +111,30 @@ fn identity_encoded(doc: &Document, type0: &Dict) -> bool {
     matches!(type0.get(b"Encoding").map(|e| doc.resolve(e)).as_deref(), Some(Object::Name(n)) if n == b"Identity-H" || n == b"Identity-V")
 }
 
-/// The width `/W` gives `cid`, if it names it.
-fn w_of(doc: &Document, w: &[Object], cid: i64) -> Option<f64> {
+/// The `/W` array read once: each `(first, last, width)` in file order, so the first entry naming a CID wins.
+/// Stops at the first malformed entry, as a reader that cannot continue would.
+fn parse_w(doc: &Document, w: &[Object]) -> Vec<(i64, i64, f64)> {
+    let mut out = Vec::new();
     let mut i = 0;
     while i < w.len() {
-        let first = number(doc, &w[i])? as i64;
+        let Some(first) = number(doc, &w[i]).map(|n| n as i64) else { break };
         match w.get(i + 1).map(|x| doc.resolve(x)).as_deref() {
             Some(Object::Array(list)) => {
-                if cid >= first && ((cid - first) as usize) < list.len() {
-                    return number(doc, &list[(cid - first) as usize]);
+                for (k, width) in list.iter().enumerate() {
+                    let Some(width) = number(doc, width) else { break };
+                    out.push((first + k as i64, first + k as i64, width));
                 }
                 i += 2;
             }
             Some(_) => {
-                let last = w.get(i + 1).and_then(|x| number(doc, x))? as i64;
-                if (first..=last).contains(&cid) {
-                    return w.get(i + 2).and_then(|x| number(doc, x));
-                }
+                let (Some(last), Some(width)) = (w.get(i + 1).and_then(|x| number(doc, x)), w.get(i + 2).and_then(|x| number(doc, x))) else { break };
+                out.push((first, last as i64, width));
                 i += 3;
             }
-            None => return None,
+            None => break,
         }
     }
-    None
+    out
 }
 
 fn cid_disagrees(doc: &Document, cid_font: &Dict, used: &HashSet<u32>) -> bool {
@@ -146,6 +147,7 @@ fn cid_disagrees(doc: &Document, cid_font: &Dict, used: &HashSet<u32>) -> bool {
         _ => return false,
     }
     let Some(w) = cid_font.get(b"W").map(|w| doc.resolve(w)).and_then(|w| w.as_array().cloned()) else { return false };
+    let widths = parse_w(doc, &w);
     let default = cid_font.get(b"DW").and_then(|w| number(doc, w)).unwrap_or(1000.0);
     let Some(data) = program(doc, cid_font) else { return false };
     let Ok(face) = FontRef::new(&data) else { return false };
@@ -155,7 +157,7 @@ fn cid_disagrees(doc: &Document, cid_font: &Dict, used: &HashSet<u32>) -> bool {
         if gid == 0 || gid >= glyphs {
             return false;
         }
-        let given = w_of(doc, &w, i64::from(cid)).unwrap_or(default);
+        let given = widths.iter().find(|r| (r.0..=r.1).contains(&i64::from(cid))).map_or(default, |r| r.2);
         advance(&face, skrifa::GlyphId::new(u32::from(gid))).is_some_and(|real| real > 0.0 && (real - given).abs() > TOLERANCE)
     })
 }

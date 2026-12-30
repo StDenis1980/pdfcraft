@@ -91,6 +91,37 @@ fn box_ticks(rect: egui::Rect, clip: egui::Rect, count: usize) -> Vec<[egui::Pos
     out
 }
 
+/// The distance in points between grid lines: an inch, or a centimetre where the units are metric.
+pub(crate) fn grid_step(units: crate::units::Unit) -> f32 {
+    match units {
+        crate::units::Unit::Millimetres | crate::units::Unit::Centimetres => 72.0 / 2.54,
+        crate::units::Unit::Inches | crate::units::Unit::Points => 72.0,
+    }
+}
+
+/// The grid over `page`: a faint line every `step` points from the crop box's corner, as far as the page shows. Capped
+/// so a tiny step on a huge page can't flood a frame.
+pub(crate) fn paint_grid(painter: &egui::Painter, xf: &crate::canvas::PageXform, info: &pdfcraft_render::DocInfo, page: usize, step: f32) {
+    let Some(p) = info.pages.get(page) else { return };
+    let [x0, y0, x1, y1] = p.crop;
+    if step < 1.0 || !(x1 > x0 && y1 > y0) {
+        return;
+    }
+    let painter = painter.with_clip_rect(painter.clip_rect().intersect(xf.rect));
+    let stroke = Stroke::new(1.0, Color32::from_rgba_unmultiplied(0x00, 0x60, 0xC0, 90));
+    let lines = |from: f32, to: f32| ((to - from) / step).floor() as usize;
+    for k in 0..=lines(x0, x1).min(400) {
+        let x = x0 + k as f32 * step;
+        let r = xf.user_rect(info, page, [x, y0, x, y1]);
+        painter.line_segment([r.min, r.max], stroke);
+    }
+    for k in 0..=lines(y0, y1).min(400) {
+        let y = y0 + k as f32 * step;
+        let r = xf.user_rect(info, page, [x0, y, x1, y]);
+        painter.line_segment([r.min, r.max], stroke);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
