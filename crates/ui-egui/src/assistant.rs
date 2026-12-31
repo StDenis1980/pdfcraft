@@ -23,6 +23,10 @@ pub struct AssistState {
     consent: Option<Ask>,
     /// The pass the panel was last drawn in, to focus the request line when it opens.
     last_pass: u64,
+    /// Frames still to hold the commands back after the panel opened, see [`AssistState::settling`].
+    settle_frames: u8,
+    /// The egui pass in which the panel opened: the request line asks for focus in every call of it.
+    focus_pass: u64,
     /// The egui pass the panel body last ran in, and how many times in it.
     body_pass: u64,
     body_calls: u8,
@@ -31,6 +35,18 @@ pub struct AssistState {
 }
 
 impl AssistState {
+    /// The panel has just been opened: hold the app's commands back for [`SETTLE_FRAMES`] frames.
+    pub(crate) fn just_opened(&mut self) {
+        self.settle_frames = SETTLE_FRAMES;
+    }
+
+    /// Whether the commands are held back this frame (called once per frame, it counts them down).
+    pub(crate) fn settling(&mut self) -> bool {
+        let held = self.settle_frames > 0;
+        self.settle_frames = self.settle_frames.saturating_sub(1);
+        held
+    }
+
     /// Forgets the loaded settings, so the next use reads the file again (Preferences saved them).
     pub(crate) fn reload(&mut self) {
         self.assistant = None;
@@ -48,7 +64,10 @@ impl AssistState {
 /// the system keychain.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn load() -> Option<Assistant> {
-    let path = craft_assist::settings::default_path()?;
+    let Some(path) = settings_path() else {
+        // An isolated run keeps no files: the assistant starts off and nothing is saved.
+        return Some(Assistant::with_https(AssistSettings::default(), std::sync::Arc::new(craft_assist::MemoryKeys::default())));
+    };
     let settings = AssistSettings::load(&path).unwrap_or_default();
     Some(Assistant::with_https(settings, std::sync::Arc::new(craft_assist::settings::OsKeyring::new())))
 }
@@ -58,9 +77,22 @@ pub(crate) fn load() -> Option<Assistant> {
     None
 }
 
+/// Where the assistant's settings live. The suite shares one file in the platform's config folder
+/// across its apps; a run that chose its own profile (portable, `PDFCRAFT_CONFIG_DIR`, isolated)
+/// keeps them in that profile, or nowhere when it keeps no files, and never touches the person's own.
+#[cfg(not(target_arch = "wasm32"))]
+fn settings_path() -> Option<std::path::PathBuf> {
+    use craft::settings::Rule;
+    let resolved = crate::settings::resolution();
+    if matches!(resolved.rule, Rule::Platform | Rule::Fallback) {
+        return craft_assist::settings::default_path();
+    }
+    resolved.dir.as_ref().map(|d| d.join("craft-assist").join("settings.json"))
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn save(assistant: &Assistant) {
-    if let Some(path) = craft_assist::settings::default_path() {
+    if let Some(path) = settings_path() {
         // A failed save leaves the old file; the next change tries again.
         let _ = assistant.settings.save(&path);
     }
@@ -90,12 +122,19 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     // the two passes' widget ids apart.
     craft::ui::layout_components::Stack::new().fill_width().show(ui, |ui, _| {
         // The assistant's parts are plain egui widgets, which take their ids from their place: the
-        // pass that measures and the pass that draws would claim the same ones. The call's number
-        // in this egui pass keeps them apart, and the drawn call is always the same one.
-        let pass = ui.ctx().cumulative_pass_nr();
-        let call = if app.assist.body_pass == pass { app.assist.body_calls + 1 } else { 0 };
-        app.assist.body_pass = pass;
-        app.assist.body_calls = call;
+        // calls that measure and the one that draws would claim the same ones. The host measures
+        // in several sizing passes right after it opens and draws in one: only the measuring
+        // calls are numbered (from 1 in the egui pass), the drawing call is always 0, so the
+        // drawn widgets keep their ids from pass to pass and a focused field stays focused.
+        let call = if ui.is_sizing_pass() {
+            let pass = ui.ctx().cumulative_pass_nr();
+            let call = if app.assist.body_pass == pass { app.assist.body_calls.saturating_add(1) } else { 1 };
+            app.assist.body_pass = pass;
+            app.assist.body_calls = call;
+            call
+        } else {
+            0
+        };
         ui.push_id(("assistant-panel", call), |ui| {
             themed(ui);
             panel_body(app, ui);
@@ -128,12 +167,25 @@ fn themed(ui: &mut egui::Ui) {
     v.widgets.inactive.bg_fill = rgba_color(c.surface.control);
 }
 
+/// How many frames the app's commands wait after the panel opens, for the request line to take the keyboard.
+const SETTLE_FRAMES: u8 = 2;
+
+/// How many egui passes after it opens the panel keeps asking for the request line's focus.
+const FOCUS_PASSES: u64 = 12;
+
 fn panel_body(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let look = Look { tr: &tr, palette: palette(ui) };
     let pass = ui.ctx().cumulative_pass_nr();
     if app.assist.last_pass + 1 < pass {
-        app.assist.panel.prompt.focus();
+        app.assist.focus_pass = pass;
         app.assist.chips_for = None;
+    }
+    // The host measures the body and then draws it in the same pass, and a focus request is used
+    // up by the first call: ask again in the second, or the drawn field never gets it. The panel
+    // also slides in over several passes, and a window that is slow to repaint can drop the first
+    // request: keep asking for a few passes, until the person clicks somewhere else.
+    if app.assist.focus_pass <= pass && pass < app.assist.focus_pass + FOCUS_PASSES && !ui.input(|i| i.pointer.any_pressed()) {
+        app.assist.panel.prompt.focus();
     }
     app.assist.last_pass = pass;
     if app.assist.assistant().is_none() {
@@ -305,7 +357,6 @@ fn accept(app: &mut PdfCraftApp, look: &Look<'_>) {
 pub(crate) fn settings_section(ui: &mut egui::Ui, section: &mut SettingsSection, assistant: &mut Option<Assistant>) -> bool {
     let look = Look { tr: &tr, palette: palette(ui) };
     ui.add_space(8.0);
-    ui.heading(tr("Built-in assistant (experimental)"));
     if assistant.is_none() {
         *assistant = load();
     }
@@ -314,8 +365,139 @@ pub(crate) fn settings_section(ui: &mut egui::Ui, section: &mut SettingsSection,
         return false;
     };
     let changed = section.show(ui, &look, assistant);
+    // The section draws its own heading; this says what state the feature is in.
+    ui.label(egui::RichText::new(tr("Experimental: it can make mistakes, so check each change before accepting it.")).color(look.palette.weak_text));
     if changed {
         save(assistant);
     }
     changed
+}
+
+#[cfg(test)]
+mod tests {
+    use egui_kittest::Harness;
+
+    use crate::PdfCraftApp;
+
+    /// Text typed right after the assistant panel opens lands in its request line, first letter included.
+    #[test]
+    fn text_typed_after_the_panel_opens_keeps_its_first_letter() {
+        let settings = craft_assist::AssistSettings::from_json(
+            r#"{"version":1,"enabled":true,"active":"x","connections":[{"id":"x","label":"Local model","kind":"open_ai_compatible","endpoint":"http://127.0.0.1:11434/v1","model":"m","needs_key":false}]}"#,
+        )
+        .unwrap();
+        let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+            PdfCraftApp::install_runtime(&cc.egui_ctx);
+            let mut app = PdfCraftApp::new(&cc.egui_ctx);
+            app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+            let pdf = pdfcraft_engine::Session::new().create_from_text("t", "Some words").unwrap().to_vec();
+            app.open_bytes(&egui::Context::default(), "a.pdf", None, pdf).unwrap();
+            app.set_option(&egui::Context::default(), "panel", "assistant").unwrap();
+            app.assist.assistant =
+                Some(craft_assist::Assistant::with_https(settings.clone(), std::sync::Arc::new(craft_assist::MemoryKeys::default())));
+            app
+        });
+        h.run_steps(8);
+        h.input_mut().events.push(egui::Event::Text("Привіт світ".into()));
+        h.run_steps(4);
+        assert_eq!(h.state().assist.panel.prompt.text, "Привіт світ");
+    }
+
+    /// Opened by its key, the panel takes the typing that follows: a letter is not also a tool key.
+    #[test]
+    fn the_key_that_opens_the_panel_puts_the_cursor_in_the_request_line() {
+        let settings = craft_assist::AssistSettings::from_json(
+            r#"{"version":1,"enabled":true,"active":"x","connections":[{"id":"x","label":"Local model","kind":"open_ai_compatible","endpoint":"http://127.0.0.1:11434/v1","model":"m","needs_key":false}]}"#,
+        )
+        .unwrap();
+        let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+            PdfCraftApp::install_runtime(&cc.egui_ctx);
+            let mut app = PdfCraftApp::new(&cc.egui_ctx);
+            app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+            let pdf = pdfcraft_engine::Session::new().create_from_text("t", "Some words").unwrap().to_vec();
+            app.open_bytes(&egui::Context::default(), "a.pdf", None, pdf).unwrap();
+            app.assist.assistant =
+                Some(craft_assist::Assistant::with_https(settings.clone(), std::sync::Arc::new(craft_assist::MemoryKeys::default())));
+            app
+        });
+        h.run_steps(8);
+        let chord = egui::Modifiers { ctrl: true, shift: true, command: true, ..Default::default() };
+        for pressed in [true, false] {
+            h.input_mut().events.push(egui::Event::Key {
+                key: egui::Key::I,
+                physical_key: Some(egui::Key::I),
+                pressed,
+                repeat: false,
+                modifiers: chord,
+            });
+        }
+        // Typed at once: the next frame already carries the letter.
+        h.run_steps(1);
+        // The person types "h": the key event and the text event.
+        for pressed in [true, false] {
+            h.input_mut().events.push(egui::Event::Key {
+                key: egui::Key::H,
+                physical_key: Some(egui::Key::H),
+                pressed,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            });
+        }
+        h.input_mut().events.push(egui::Event::Text("h".into()));
+        h.run_steps(4);
+        assert!(!matches!(h.state().quick_tool, crate::QuickTool::Hand), "the letter also chose the Hand tool");
+        // A letter typed once the panel has settled lands in the request line.
+        h.input_mut().events.push(egui::Event::Text("i".into()));
+        h.run_steps(3);
+        assert!(h.state().assist.panel.prompt.text.ends_with('i'), "{:?}", h.state().assist.panel.prompt.text);
+    }
+
+    /// A connection check that finishes takes its spinner away without further input.
+    #[test]
+    fn a_finished_connection_check_stops_the_spinner() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut stream = stream;
+                std::thread::spawn(move || {
+                    let mut buf = [0u8; 8192];
+                    let n = stream.read(&mut buf).unwrap_or(0);
+                    let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                    let body = if req.starts_with("GET") {
+                        r#"{"data":[{"id":"m"}]}"#
+                    } else {
+                        r#"{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}"#
+                    };
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                });
+            }
+        });
+        let settings = craft_assist::AssistSettings::from_json(&format!(
+            r#"{{"version":1,"enabled":true,"active":"x","connections":[{{"id":"x","label":"Local model","kind":"open_ai_compatible","endpoint":"http://127.0.0.1:{port}/v1","model":"m","needs_key":false}}]}}"#
+        ))
+        .unwrap();
+        let assistant = craft_assist::Assistant::with_https(settings, std::sync::Arc::new(craft_assist::MemoryKeys::default()));
+        let state = (craft_assist_ui::SettingsSection::default(), Some(assistant));
+        let mut h = egui_kittest::Harness::new_ui_state(
+            |ui, (section, assistant): &mut (craft_assist_ui::SettingsSection, Option<craft_assist::Assistant>)| {
+                super::settings_section(ui, section, assistant);
+            },
+            state,
+        );
+        PdfCraftApp::install_runtime(&h.ctx);
+        h.run_steps(3);
+        use egui_kittest::kittest::Queryable as _;
+        h.get_by_label("Check connection").click();
+        for _ in 0..60 {
+            h.run_steps(1);
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert!(h.query_by_label("Checking…").is_none(), "still checking");
+    }
 }

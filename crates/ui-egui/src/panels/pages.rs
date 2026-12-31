@@ -131,6 +131,9 @@ pub(super) fn body(app: &mut PdfCraftApp, ui: &mut egui::Ui) -> PanelResult {
             if MenuItem::new(tl!("Paste after")).enabled(editable).show(ui).ran {
                 view.pending_action = Some(crate::canvas::ViewAction::PastePages);
             }
+            if MenuItem::new(tl!("Insert pages from clipboard")).enabled(editable).show(ui).ran {
+                result.command = Some("page.insert_clipboard");
+            }
             if MenuItem::new(literal(tl!("Duplicate & insert before"))).enabled(editable).show(ui).ran {
                 result.command = Some("page.duplicate_before");
             }

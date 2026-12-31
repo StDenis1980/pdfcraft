@@ -420,11 +420,40 @@ pub(super) fn show(
             painter.add(egui::epaint::PathShape::convex_polygon(tip, accent, Stroke::NONE));
         }
     }
+
+    // The pointer's place on the page in the ruler's units, at the right end of the top ruler.
+    if let (Some(pos), Some((origin, sx, sy)), true) = (cursor_on_page, origin_scale, per_point_ok)
+        && top_rect.width() > 120.0
+    {
+        let text = cursor_readout(f64::from(pos.x - origin.x) / sx, f64::from(pos.y - origin.y) / sy, units);
+        let painter = ui.painter().with_clip_rect(top_rect);
+        let galley = painter.layout_no_wrap(text, font.clone(), label_ink);
+        let at = pos2(top_rect.max.x - galley.size().x - 8.0, top_rect.center().y - galley.size().y / 2.0);
+        painter.rect_filled(Rect::from_min_size(at, galley.size()).expand2(egui::vec2(4.0, 1.0)), CornerRadius::ZERO, bg);
+        painter.galley(at, galley, label_ink);
+    }
+}
+
+/// "x, y unit": where the pointer is, `x` and `y` in points from the page's top left corner, shown in `units`.
+pub fn cursor_readout(x_pt: f64, y_pt: f64, units: Unit) -> String {
+    let per = units.per_point();
+    let places = if matches!(units, Unit::Points | Unit::Millimetres) { 1 } else { 2 };
+    format!("{:.places$}, {:.places$} {}", x_pt * per, y_pt * per, units.label())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_readout_follows_the_units_and_grows_with_the_distance() {
+        let inches = cursor_readout(72.0, 144.0, Unit::Inches);
+        assert!(inches.starts_with("1.00, 2.00"), "{inches}");
+        let mm = cursor_readout(72.0, 144.0, Unit::Millimetres);
+        assert!(mm.starts_with("25.4, 50.8"), "{mm}");
+        assert_ne!(cursor_readout(10.0, 10.0, Unit::Points), cursor_readout(20.0, 10.0, Unit::Points));
+    }
+
     use crate::canvas::PT;
     use egui::vec2;
 

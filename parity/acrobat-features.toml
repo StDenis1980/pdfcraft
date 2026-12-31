@@ -1685,11 +1685,11 @@ title = "Cursor coordinates"
 area = "B"
 tier = "P2"
 milestone = "M12"
-status = "planned"
-commands = []
+status = "shipped"
+commands = ["view.rulers"]
 tools = []
-evidence = []
-notes = ""
+evidence = ["crates/ui-egui/src/canvas/rulers.rs::the_readout_follows_the_units_and_grows_with_the_distance"]
+notes = "With the rulers on, the pointer's place on the page (from its top left corner, in the units of Preferences) is written at the right end of the top ruler."
 
 [[feature]]
 id = "view.theme-light-dark"
@@ -3297,11 +3297,11 @@ title = "Remove white margins"
 area = "D"
 tier = "P2"
 milestone = "M4"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "shipped"
+commands = ["page.trim_margins"]
+tools = ["page_trim_margins"]
+evidence = ["crates/engine/src/tests.rs::removing_white_margins_crops_to_the_text_in_one_undo_step"]
+notes = "Pages ▸ Remove white margins crops the chosen pages (default all) to their marks plus 3 pt; the crop box is set, so Set Page Boxes can undo it."
 
 [[feature]]
 id = "organize.change-page-size"

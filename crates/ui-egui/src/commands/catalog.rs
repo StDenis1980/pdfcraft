@@ -160,7 +160,9 @@ pub(crate) fn command_input(app: &mut PdfCraftApp, ctx: &egui::Context) -> Comma
     // The dialogs and prompts `modal_open` counts gate every command. The palette doesn't: it lists and runs the
     // commands as the window under it has them, closing before the pick runs, and its modal layer keeps the keys from
     // them while it is open.
-    let gated = app.modal_open();
+    // The assistant's request line takes the keyboard a frame or two after its panel opens; until then a
+    // letter typed at once would also run its tool key (H chose the Hand tool).
+    let gated = app.modal_open() | app.assist.settling();
     // Edit ▸ Paste asks the platform for the clipboard in the pass the row is picked, as production's menu did, and
     // reaches the app with what it holds, as ⌘V does. Organize pastes its own picked pages and Prepare Form its own
     // fields, at once, as `run_fired` sends them.

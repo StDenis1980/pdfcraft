@@ -719,6 +719,7 @@ impl PdfCraftApp {
             Some(crate::canvas::ViewAction::SplitBeforeSelected) => self.open_split(ctx, true),
             Some(crate::canvas::ViewAction::CopyPages { cut }) => self.copy_pages(ctx, cut),
             Some(crate::canvas::ViewAction::PastePages) => self.paste_pages(ctx),
+            Some(crate::canvas::ViewAction::InsertClipboard) => self.insert_from_clipboard(ctx),
             Some(crate::canvas::ViewAction::EnhanceCamera) => self.enhance_camera(ctx, i),
             Some(crate::canvas::ViewAction::CancelCamera) => self.leave_camera(i),
             Some(crate::canvas::ViewAction::CameraRotate { clockwise }) => {
@@ -1017,8 +1018,9 @@ impl PdfCraftApp {
 
     /// Organize ▸ Paste: insert the copied pages after the selection (or the current page).
     pub fn paste_pages(&mut self, ctx: &egui::Context) {
+        // No pages were copied: what the system clipboard holds (text, a picture) becomes pages instead.
         let Some(clip) = self.page_clipboard.as_ref() else {
-            self.notify_tr("Copy or cut pages first");
+            self.insert_from_clipboard(ctx);
             return;
         };
         // Not the whole clip: a clone of it would be one more copy of its password.
