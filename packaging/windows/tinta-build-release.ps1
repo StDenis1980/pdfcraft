@@ -25,7 +25,7 @@
 param(
   [Parameter(Mandatory = $true)] [string] $Tag,
   [string] $DevDir = 'C:\dev',
-  [string[]] $Apps = @('pdfcraft', 'wordcraft', 'gridcraft', 'deckcraft', 'ibercorreo'),
+  [string[]] $Apps = @('pdfcraft', 'wordcraft', 'gridcraft', 'deckcraft', 'ibercorreo', 'tintapartitura'),
   # craft-fonts checkout (Japanese UI fallback + OFL notices); pdfcraft expects it for every release.
   [string] $FontsDir = 'C:\dev\craft-fonts',
   [switch] $SkipPull
@@ -106,8 +106,8 @@ $sums | Set-Content -Encoding ascii (Join-Path $Out 'SHA256SUMS.txt')
 Write-Output ''
 Get-Content (Join-Path $Out 'SHA256SUMS.txt')
 Write-Output ''
-Write-Output 'Publish (pre-release, one per fork), after checking the installers:'
+Write-Output 'Publish (pre-release, one per fork), after checking the installers (Preview 6: tinta-publish-p6.ps1 does it):'
 foreach ($app in $Apps) {
-  $files = (Get-ChildItem $Out -File | Where-Object { $_.Name -like "*$((@{pdfcraft='tinta-pdf';wordcraft='tinta-texto';gridcraft='tinta-calculo';deckcraft='tinta-presenta';ibercorreo='tinta-correo'})[$app])*" } | ForEach-Object { "`"$($_.FullName)`"" }) -join ' '
+  $files = (Get-ChildItem $Out -File | Where-Object { $_.Name -like "*$((@{pdfcraft='tinta-pdf';wordcraft='tinta-texto';gridcraft='tinta-calculo';deckcraft='tinta-presenta';ibercorreo='tinta-correo';tintapartitura='tinta-partitura'})[$app])*" } | ForEach-Object { "`"$($_.FullName)`"" }) -join ' '
   Write-Output "gh release create $Tag --repo StDenis1980/$app --prerelease --title `"$Tag`" --notes-file notes-$app.md $files `"$(Join-Path $Out 'SHA256SUMS.txt')`""
 }
