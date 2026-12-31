@@ -10,6 +10,15 @@ Supply `--root` at most once, followed by a nonempty directory path. Missing ope
 repeated roots and another long option in place of the directory are refused before any
 script is read or server is started. Prefix a directory name beginning with `--` with `./`.
 
+## Connect Claude or Cursor from the app
+
+Preferences › AI Integrations › **Connect an AI assistant** lists the assistants found on this
+computer. **Connect…** shows which file changes and what is added, saves a copy of the file beside
+it (`<name>.tinta-backup`, once), and writes the `tinta-pdf` entry with the agent folders as its
+roots. Restart the assistant afterwards. **Copy settings** and **Copy command for Claude Code**
+give the same entry as text. A click an agent sends does nothing here. Not offered in a Flatpak or
+without `pdfcraft-cli` beside the app.
+
 ## Install
 
 From the root of a PdfCraft checkout, with Rust 1.95+ and a native linker installed
