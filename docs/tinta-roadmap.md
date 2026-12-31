@@ -115,6 +115,7 @@ Levels: **A** = public beta 4 Feb 2027, at least 90% of the essentials, signed b
 Upstream full parity estimate: 780–1400 h.
 
 - **A** (PDF-A1…A5): signed builds; real-file corpus and fuzz re-run after each sync; page/text-edit correctness gaps from `docs/gaps.md`; pt-PT/pt-BR OCR and UI check.
+- **A6 (added 2026-12-31):** open `.djvu` files, see "Open DjVu files" below.
 - **B** (PDF-B1…B8): PDF/A, text editing, forms and signatures (including DNIe), accessibility tree, large-file speed.
 - **C** (PDF-C1…C5): Word/Excel export, full redaction and preflight, advanced print production, remaining upstream parity.
 
@@ -166,3 +167,11 @@ Measured with veraPDF 1.28.2 on ten pdf.js corpus files that show ZapfDingbats: 
 Two rules veraPDF checks against the font program, on the pdf.js corpus: 12 files had an embedded CIDFontType2 font with no `/CIDToGIDMap` (6.2.11.3.2), and 15 had a `/CIDSet` that does not list exactly the glyphs the embedded program holds (6.2.11.4.2). Save as PDF/A now gives the first `/Identity`, which is what a missing entry means, and drops the second, which is optional; nothing here recomputes it. The verifier reports a missing map as fixable. A wrong `/CIDSet` is not reported, since telling it from a right one needs the font program read; Save as PDF/A removes the entry and says how many it removed.
 
 Measured with veraPDF 1.28.2 on the 387 corpus files under 400 KB (2b, no profile), converted by the CLI: 248 of 384 readable files passed before this change (65%), 269 after (70%), with no file that passed now failing. What is left is mostly rules a font change cannot touch (device colour without an output intent, 18 files; fonts that cannot be embedded such as East Asian CID fonts and fonts the file names but does not carry, 29; glyph widths that differ from the program's, 12). Ordinary files from LibreOffice, Chromium and the other Tinta apps already passed 25 of 25 before this.
+
+## Open DjVu files (planned 2026-12-31, task PDF-A6)
+
+Tinta PDF does not open `.djvu` today. The owner approved adding it on 2026-12-31: after Preview 6 (5 January 2027) and before the public beta (4 February 2027); no code reaches `main` before Preview 6. The file would open the way an image does now: converted to a PDF in memory, with text, bookmarks and links kept where the file has them.
+
+Candidate: the `djvu-rs` crate (MIT; its docs.rs page for 0.24.4 describes a DjVu-to-PDF conversion). Only that page has been read, not newer versions or the code. Before building, check: the exact licence and every dependency against `standards/licences.md` (no GPL/LGPL/AGPL code); any `unsafe`, which the workspace forbids; behaviour on damaged and hostile files, with the case added to the hostile-input sweep; quality and speed on real books, using files kept outside the repository. If the crate fails a check, the fallback is to leave DjVu out and say so; a new reader here would be a separate decision. The conversion belongs in `craft-libs`, the open-file wiring and the translated message in this app, with automation parity (`pdfcraft-cli`) and a `parity/` entry.
+
+Board: https://github.com/StDenis1980/tintaoffice-web/issues/194
