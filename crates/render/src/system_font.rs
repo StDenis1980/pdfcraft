@@ -338,7 +338,9 @@ fn unix_font_dirs() -> Vec<PathBuf> {
     let absolute = |v: std::ffi::OsString| Some(PathBuf::from(v)).filter(|p| p.is_absolute());
     let home = std::env::var_os("HOME").and_then(absolute);
     let data = std::env::var_os("XDG_DATA_HOME").and_then(absolute).or_else(|| home.as_ref().map(|h| h.join(".local/share")));
-    let mut dirs = vec![PathBuf::from("/usr/share/fonts"), PathBuf::from("/usr/local/share/fonts")];
+    // In a Flatpak sandbox the system fonts are under /run/host; /usr/share/fonts is the runtime's.
+    let mut dirs: Vec<PathBuf> = ["/run/host/fonts", "/run/host/local-fonts", "/run/host/user-fonts"].map(PathBuf::from).into();
+    dirs.extend([PathBuf::from("/usr/share/fonts"), PathBuf::from("/usr/local/share/fonts")]);
     dirs.extend(data.map(|d| d.join("fonts")));
     dirs.extend(home.map(|h| h.join(".fonts")));
     dirs
