@@ -42,6 +42,8 @@ unknown-git = "deny"
 allow-git = [
     "https://github.com/storytold/craft-libs",
     "https://github.com/storytold/winprint.rs",
+    # Tinta Office fork: the built-in assistant (craft-assist) until storytold/craft-libs takes it; immutable rev in Cargo.toml.
+    "https://github.com/StDenis1980/craft-libs",
     # The reviewed egui 0.37 and winit 0.30.13 fork revisions (immutable pins in Cargo.toml).
     "https://github.com/storytold/egui",
     "https://github.com/storytold/winit",

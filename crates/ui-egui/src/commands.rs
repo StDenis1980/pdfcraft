@@ -702,6 +702,8 @@ impl PdfCraftApp {
             "view.full_screen_with_menu_bar" => self.toggle_full_screen_with_menu_bar(),
             "view.read_mode" => self.switch_mode(ctx, if self.mode == Mode::Read { Mode::AllTools } else { Mode::Read }, false),
             "view.rulers" => self.show_rulers = !self.show_rulers,
+            "view.grid" => self.show_grid = !self.show_grid,
+            "view.snap_to_grid" => self.snap_to_grid = !self.snap_to_grid,
             "view.split" => self.toggle_split(ctx),
             crate::viewer_prefs::TOGGLE => self.toggle_interface(),
             "view.previous_view" | "view.next_view" => {
@@ -780,6 +782,7 @@ impl PdfCraftApp {
                 }
             }
             "page.insert" => self.insert_from_file_dialog(),
+            "page.insert_clipboard" => self.insert_from_clipboard(ctx),
             "page.replace" => self.replace_pages_dialog(),
             "page.copy" => self.copy_pages(ctx, false),
             "page.cut" => self.copy_pages(ctx, true),
@@ -804,6 +807,28 @@ impl PdfCraftApp {
                     v.organize = false;
                 }
                 self.notify_tr("Drag a rectangle on a page to crop it; double-click a page for Set Page Boxes");
+            }
+            "page.trim_margins" => {
+                let Some(i) = active else { return Some(true) };
+                let id = self.views[i].id;
+                let count = self.views[i].page_count();
+                let pages = if targets.is_empty() { (0..count).collect() } else { targets };
+                match self.session.trim_white_margins_plan(id, &pages) {
+                    Ok(plan) => {
+                        let unread = plan.unreadable.len();
+                        match plan.edit {
+                            Some(edit) => {
+                                self.apply_edit(ctx, edit);
+                            }
+                            None if unread == 0 => self.notify_tr("No white margins to remove"),
+                            None => {}
+                        }
+                        if unread > 0 {
+                            self.notify_fmt("{n} pages could not be read and were left as they are", &[("n", &unread.to_string())]);
+                        }
+                    }
+                    Err(e) => self.notify_fmt("Couldn't remove the margins: {e}", &[("e", &e.to_string())]),
+                }
             }
             "page.boxes" => self.open_page_boxes(ctx, false),
             "page.scale" => self.open_page_scale(ctx),
@@ -887,6 +912,9 @@ impl PdfCraftApp {
                 self.open_marks(ctx, pdfcraft_engine::MarkKind::HeaderFooter, false);
             }
             "edit.bates_files" => self.open_bates_files(ctx),
+            "edit.bates.remove" => {
+                self.apply_edit(ctx, Edit::RemoveBates);
+            }
             "prepress.marks" => self.open_printer_marks(ctx),
             "edit.header_footer.remove" | "edit.watermark.remove" | "edit.background.remove" | "prepress.marks.remove" => {
                 use pdfcraft_engine::MarkKind as K;
@@ -917,6 +945,12 @@ impl PdfCraftApp {
                     f.bar.open();
                     self.choose_right_panel(Some(crate::RightPanel::Search));
                 }
+            }
+            "edit.search_folder" => {
+                #[cfg(not(target_arch = "wasm32"))]
+                self.open_folder_search();
+                #[cfg(target_arch = "wasm32")]
+                self.notify_tr("Searching a folder needs the desktop app");
             }
             "export.all_images" => crate::export_ui::open(self, ctx, crate::export_ui::ExportKind::AllImages),
             "edit.text" => {
@@ -957,6 +991,16 @@ impl PdfCraftApp {
                     let id = self.views[i].id;
                     let hide = !self.session.get(id).is_some_and(|d| d.comments_hidden());
                     if self.session.set_hide_comments(id, hide) {
+                        self.views[i].invalidate_content();
+                    }
+                }
+            }
+            "comment.hide_markup" | "comment.hide_notes" | "comment.hide_drawing" => {
+                if let Some(i) = active {
+                    let doc = self.views[i].id;
+                    let group = id.strip_prefix("comment.hide_").unwrap_or_default().to_owned();
+                    let hide = !self.session.comment_group_hidden(doc, &group);
+                    if self.session.set_comment_group_hidden(doc, &group, hide) {
                         self.views[i].invalidate_content();
                     }
                 }

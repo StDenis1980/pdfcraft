@@ -66,6 +66,7 @@ pub(crate) const PANELS: &[(RightPanel, &str, &str)] = &[
     (RightPanel::Search, "search", "Search"),
     (RightPanel::Compare, "compare", "Compare"),
     (RightPanel::Properties, "properties", "Properties"),
+    (RightPanel::Assistant, "assistant", "Assistant"),
 ];
 
 /// The English titles of the menus and submenus, for the bar's mnemonics in languages whose
@@ -152,6 +153,7 @@ const EDIT: &[&str] = &[
     "edit.find",
     "edit.replace",
     "edit.advanced_search",
+    "edit.search_folder",
     SEP,
     "app.preferences",
 ];
@@ -169,7 +171,7 @@ const DISPLAY: &[&str] = &[
     "view.fit_one_page",
 ];
 const THEMES: &[&str] = &["view.theme.system", "view.theme.light", "view.theme.dark"];
-const SHOW_HIDE: &[&str] = &["view.rulers"];
+const SHOW_HIDE: &[&str] = &["view.rulers", "view.grid", "view.snap_to_grid"];
 const PANES: &[&str] = &["view.side_panel", "view.tools_pane", "view.split"];
 const PANE_COMMANDS: &[&str] = &["comment.list", "form.fields", "ui.dock.reset"];
 const MODES: &[&str] = &["view.full_screen", "view.full_screen_with_menu_bar", "view.read_mode", crate::viewer_prefs::TOGGLE];
@@ -178,6 +180,7 @@ const PAGES: &[&str] = &[
     SEP,
     "page.insert_blank",
     "page.insert",
+    "page.insert_clipboard",
     "page.replace",
     "page.extract",
     "page.split",
@@ -191,6 +194,7 @@ const PAGES: &[&str] = &[
     "page.reverse",
     SEP,
     "page.crop",
+    "page.trim_margins",
     "page.boxes",
     "page.scale",
     "page.number",
@@ -750,7 +754,7 @@ mod tests {
                 vec!["comment.copy", "comment.paste"],
                 vec!["edit.column_select", "edit.snapshot"],
                 vec!["edit.attach", "form.clear"],
-                vec!["edit.find", "edit.replace", "edit.advanced_search"],
+                vec!["edit.find", "edit.replace", "edit.advanced_search", "edit.search_folder"],
                 vec!["app.preferences"],
             ]
         );

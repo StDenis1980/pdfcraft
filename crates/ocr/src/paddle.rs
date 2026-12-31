@@ -35,7 +35,7 @@ impl Script {
     pub fn for_language(language: &str) -> Option<Script> {
         // A code with a region (`pt-BR`, `pt_PT`) is read as its language.
         match crate::languages::primary(language).as_str() {
-            "es" | "ca" | "gl" | "eu" | "fr" | "de" | "it" | "pt" => Some(Script::Latin),
+            "es" | "ca" | "gl" | "eu" | "fr" | "de" | "it" | "pt" | "nl" | "sv" | "cs" | "da" => Some(Script::Latin),
             "uk" | "ru" | "be" | "bg" => Some(Script::Cyrillic),
             _ => None,
         }

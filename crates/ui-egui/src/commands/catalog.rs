@@ -65,7 +65,9 @@ fn kind_of(id: &str) -> CommandKind {
         | "view.side_panel"
         | "view.tools_pane"
         | "view.split"
-        | "view.rulers" => CommandKind::Toggle,
+        | "view.rulers"
+        | "view.grid"
+        | "view.snap_to_grid" => CommandKind::Toggle,
         _ => CommandKind::Command,
     }
 }
@@ -111,7 +113,13 @@ pub(crate) fn catalog(mac: bool, windows: bool) -> Result<AppCatalog, CommandDef
         push(def, Vec::new());
     }
     for (_, name, label) in PANELS {
-        push(CommandDef::new(menus::panel_command(name), *label, Scope::app()), Vec::new());
+        // The assistant opens with Ctrl+Shift+I (⌘⇧I on macOS), changeable like every key.
+        let keys = if *name == "assistant" {
+            menus::chord(pdfcraft_engine::commands::Shortcut { key: "I", command: true, mac_ctrl: false, shift: true }).into_iter().collect()
+        } else {
+            Vec::new()
+        };
+        push(CommandDef::new(menus::panel_command(name), *label, Scope::app()), keys);
     }
     // The platform catalogs have different bindings, so switching between them rebuilds the keymap.
     let catalog = AppCatalog::new(defs, u64::from(mac) | (u64::from(windows) << 1))?;
@@ -281,6 +289,8 @@ fn checked(app: &PdfCraftApp, command: &CommandRef) -> Option<bool> {
         "view.full_screen_with_menu_bar" => app.screen_mode == craft::ui::shell::ScreenMode::FullScreenWithMenuBar,
         "view.read_mode" => app.mode == Mode::Read,
         "view.rulers" => app.show_rulers,
+        "view.grid" => app.show_grid,
+        "view.snap_to_grid" => app.snap_to_grid,
         "view.side_panel" => app.right().is_some(),
         "view.tools_pane" => app.left_open(),
         "view.split" => app.panes.split.is_some(),

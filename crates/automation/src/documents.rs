@@ -260,6 +260,13 @@ impl Automation {
         Ok(doc)
     }
 
+    /// Opens `bytes` as an unsaved document without touching the disk, for a host that already
+    /// holds the file (the built-in assistant's copy of the open document). `None` as the
+    /// password opens only an unprotected file. Returns the document's id.
+    pub fn open_bytes(&mut self, name: &str, bytes: Arc<Vec<u8>>) -> Result<DocId> {
+        self.session.open(name, None, bytes, None).map_err(failed)
+    }
+
     pub(crate) fn doc_open(&mut self, a: &Args) -> Result<Value> {
         let requested = a.str("path")?;
         // `manual.pdf#nameddest=Intro`, as a help system starts a PDF reader (#3425): the file under
@@ -741,6 +748,17 @@ impl Automation {
         let id = self.doc(a)?.id;
         self.session.apply(id, edit).map_err(failed)?;
         self.applied(a)
+    }
+
+    /// `page_trim_margins`: crop `pages` to their marks.
+    pub(crate) fn trim_margins(&mut self, a: &Args, pages: &[usize]) -> Result<Value> {
+        let id = self.doc(a)?.id;
+        let plan = self.session.trim_white_margins(id, pages).map_err(failed)?;
+        let mut out = self.applied(a)?;
+        out["trimmed_pages"] = json!(plan.trimmed);
+        // Say so rather than pass a page that could not be measured off as having no margin.
+        out["unreadable_pages"] = json!(plan.unreadable.iter().map(|p| p + 1).collect::<Vec<_>>());
+        Ok(out)
     }
 
     /// `text_prepare`: make a page's grouped text editable, with what that edit itself prepared,

@@ -110,6 +110,7 @@ edit_redo	changes_document,reads_document
 edit_undo	changes_document,reads_document
 fill_sign_add	changes_document,reads_disk,reads_document
 fill_sign_date_format	
+folder_find	reads_disk
 form_actions	reads_document
 form_add_field	changes_document,reads_document
 form_add_field_table	changes_document,reads_document
@@ -130,6 +131,7 @@ form_tab_order	changes_document,reads_document
 image_edit	changes_document,reads_document
 image_hit	reads_document
 image_save	reads_document,writes_disk
+images_align	changes_document,reads_document
 js_advance	changes_document,reads_document,runs_commands
 js_document_scripts	reads_document
 js_enabled	
@@ -199,6 +201,7 @@ page_template_set_hidden	changes_document,reads_document
 page_template_spawn	changes_document,reads_document
 page_templates	reads_document
 page_transition_set	changes_document,reads_document
+page_trim_margins	changes_document,reads_document
 pdfa_convert	changes_document,reads_document
 pdfa_verify	reads_document
 print_color_profiles	reads_disk

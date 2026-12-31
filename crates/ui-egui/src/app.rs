@@ -320,6 +320,8 @@ impl PdfCraftApp {
             highlight_fields: true,
             units: Default::default(),
             show_page_boxes: false,
+            show_grid: false,
+            snap_to_grid: false,
             blank_paper: crate::paper::Paper::system(),
             mode_override: None,
             left: LeftPanel::AllTools,
@@ -484,6 +486,7 @@ impl PdfCraftApp {
             compare_old: None,
             compare_pages: String::new(),
             compare: None,
+            assist: Default::default(),
             js_console: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             script_pending: None,

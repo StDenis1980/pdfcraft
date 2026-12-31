@@ -35,6 +35,7 @@ mod limits;
 mod spot;
 mod trailer;
 mod transparency;
+mod widths;
 mod xmp;
 mod xmp_extension;
 mod xmp_types;
@@ -215,6 +216,11 @@ pub const WORDINGS: &[&str] = &[
     "Content sets the rendering intent {}, which isn't a standard one",
     "Content sets a rendering intent that isn't a name",
     "The form asks viewers to make appearances (NeedAppearances)",
+    "A non-symbolic TrueType font has no MacRomanEncoding or WinAnsiEncoding",
+    "A font's glyph widths differ from the embedded font program's",
+    "Content uses an operator ISO 32000-1 doesn't define",
+    "The form has an XFA part, which PDF/A doesn't allow",
+    "The document asks viewers to render it first (NeedsRendering)",
     "Some content could not be read for device colour",
     // Pages, actions, annotations and fields.
     "Page {} has additional actions",
@@ -661,6 +667,12 @@ thread_local! {
     static ANNOT_ENTRIES_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// The embedded fonts the text shows whose glyph widths [`verify`] did not compare with the font program (PDF/A
+/// 6.2.11.5), by name: only TrueType fonts with a Roman encoding and Identity-encoded CID TrueType fonts are compared.
+pub fn widths_not_compared(doc: &Document) -> Vec<String> {
+    widths::not_compared(doc, &objects(doc))
+}
+
 /// Check `doc` against `level`.
 pub fn verify(doc: &Document, level: Level) -> Vec<Issue> {
     // Shared by `issue` and `located_issue`, each of which takes the list out, adds one issue and
@@ -968,6 +980,16 @@ fn check_catalog_actions(doc: &Document, issue: &mut impl FnMut(&'static str, &'
     {
         issue("6.4.1", "The form asks viewers to make appearances (NeedAppearances)", None, None, true);
     }
+    // 6.4.2: an XFA form needs a viewer that renders it, and PDF/A asks for what the file shows
+    // on its own. Dropping the part would drop the form's content, so this is only reported.
+    if let Some(af) = cat.get(b"AcroForm").map(|a| doc.resolve(a))
+        && af.as_dict().is_some_and(|a| a.get(b"XFA").is_some())
+    {
+        issue("6.4.2", "The form has an XFA part, which PDF/A doesn't allow", None, None, false);
+    }
+    if cat.get(b"NeedsRendering").is_some() {
+        issue("6.4.2", "The document asks viewers to render it first (NeedsRendering)", None, None, false);
+    }
 }
 
 /// Whether something the page `page` paints with can paint transparently: a graphics state with
@@ -1030,6 +1052,9 @@ fn check_limits(
     }
     if over.name {
         issue("6.1.13", "A name is longer than 127 bytes", None, None, false);
+    }
+    if over.undefined_operator {
+        issue("6.2.2", "Content uses an operator ISO 32000-1 doesn't define", None, None, false);
     }
     if over.q_depth {
         issue("6.1.13", "Content nests graphics states (q) more than 28 deep", None, None, false);
@@ -1122,9 +1147,11 @@ fn check_objects(
     page_of: &impl Fn(ObjRef) -> Option<usize>,
     issue: &mut impl FnMut(&'static str, &'static str, Option<String>, Option<usize>, bool),
 ) {
+    let used = widths::used_codes(doc, objects);
+    let none = std::collections::HashSet::new();
     for (r, o) in objects {
         let Some(d) = dict_of(o) else { continue };
-        check_one_object(doc, level, d, o, drawing.contains(r), page_of(*r), issue);
+        check_one_object(doc, level, d, o, drawing.contains(r).then(|| used.get(r).unwrap_or(&none)), page_of(*r), issue);
     }
     for (i, p) in pdfcraft_model::pages(doc).into_iter().enumerate() {
         if let Some(a) = p.dict.get(b"Annots").map(|a| doc.resolve(a))
@@ -1132,7 +1159,7 @@ fn check_objects(
         {
             for entry in a {
                 if let Object::Dict(d) = entry {
-                    check_one_object(doc, level, d, entry, false, Some(i), issue);
+                    check_one_object(doc, level, d, entry, None, Some(i), issue);
                 }
             }
         }
@@ -1145,7 +1172,8 @@ fn check_one_object(
     level: Level,
     dict: &Dict,
     object: &Object,
-    draws: bool,
+    // `Some` when the object is a font the document draws with, with the codes its text shows.
+    draws: Option<&std::collections::HashSet<u32>>,
     page: Option<usize>,
     issue: &mut impl FnMut(&'static str, &'static str, Option<String>, Option<usize>, bool),
 ) {
@@ -1163,8 +1191,10 @@ fn check_one_object(
         issue("6.5.2", "A form field has additional actions", None, None, true);
     }
     // A Type 0 font's descendant is checked through it.
-    if draws && (ty == Some(b"Font") || dict.get(b"BaseFont").is_some() && subtype.is_some()) {
-        check_font(doc, dict, issue);
+    if let Some(used) = draws
+        && (ty == Some(b"Font") || dict.get(b"BaseFont").is_some() && subtype.is_some())
+    {
+        check_font(doc, dict, used, issue);
     }
     if let Object::Stream(stream) = object {
         check_stream(doc, stream, subtype, issue);
@@ -1300,7 +1330,12 @@ fn check_embedded_file(level: Level, dict: &Dict, issue: &mut impl FnMut(&'stati
     }
 }
 
-fn check_font(doc: &Document, d: &Dict, issue: &mut impl FnMut(&'static str, &'static str, Option<String>, Option<usize>, bool)) {
+fn check_font(
+    doc: &Document,
+    d: &Dict,
+    used: &std::collections::HashSet<u32>,
+    issue: &mut impl FnMut(&'static str, &'static str, Option<String>, Option<usize>, bool),
+) {
     let sub = d.name(b"Subtype");
     if sub == Some(b"Type3") {
         return;
@@ -1319,6 +1354,13 @@ fn check_font(doc: &Document, d: &Dict, issue: &mut impl FnMut(&'static str, &'s
         .map(|fd| doc.resolve(&fd))
         .and_then(|fd| fd.as_dict().cloned())
         .is_some_and(|fd| fd.get(b"FontFile").is_some() || fd.get(b"FontFile2").is_some() || fd.get(b"FontFile3").is_some());
+    // 6.2.11.6: a non-symbolic TrueType font is encoded with MacRomanEncoding or WinAnsiEncoding,
+    // or a dictionary whose base encoding is one of them (with no base, only what its Differences
+    // name is judged by the Adobe glyph list, which isn't checked here). A font with no
+    // /Encoding at all, or one that names another encoding, is reported.
+    if sub == Some(b"TrueType") && is_nonsymbolic(doc, d) && !truetype_encoding_allowed(doc, d) {
+        issue("6.2.11.6", "A non-symbolic TrueType font has no MacRomanEncoding or WinAnsiEncoding", None, None, false);
+    }
     // 6.2.11.3.2: an embedded CIDFontType2 font names how its CIDs map to glyphs.
     if sub == Some(b"Type0")
         && embedded
@@ -1327,6 +1369,10 @@ fn check_font(doc: &Document, d: &Dict, issue: &mut impl FnMut(&'static str, &'s
     {
         issue("6.2.11.3.2", "An embedded CIDFontType2 font has no CIDToGIDMap entry", None, None, true);
     }
+    // 6.2.11.5: widths in the font dictionary match the font program's.
+    if embedded && widths::widths_disagree(doc, d, used) {
+        issue("6.2.11.5", "A font's glyph widths differ from the embedded font program's", None, None, false);
+    }
     if !embedded {
         // A font the document doesn't name gets a sentence of its own, rather than the word for
         // "a font" put where a name goes, which read badly even in English.
@@ -1334,6 +1380,26 @@ fn check_font(doc: &Document, d: &Dict, issue: &mut impl FnMut(&'static str, &'s
             Some(n) => issue("6.2.11.4", "The font {} isn't embedded", Some(n), None, false),
             None => issue("6.2.11.4", "A font isn't embedded", None, None, false),
         }
+    }
+}
+
+/// Whether the font's descriptor says it is non-symbolic (flag bit 6 set, symbolic bit 3 clear).
+fn is_nonsymbolic(doc: &Document, font: &Dict) -> bool {
+    let flags = font
+        .get(b"FontDescriptor")
+        .map(|fd| doc.resolve(fd))
+        .and_then(|fd| fd.as_dict().and_then(|fd| fd.get(b"Flags").and_then(|f| doc.resolve(f).as_f64().map(|v| v as i64))));
+    flags.is_some_and(|f| f & 0b10_0000 != 0 && f & 0b100 == 0)
+}
+
+/// Whether a TrueType font's `/Encoding` is one PDF/A-2 6.2.11.6 allows, as far as it can be told
+/// without the glyph list: a dictionary that names no base encoding is given the benefit of the doubt.
+fn truetype_encoding_allowed(doc: &Document, font: &Dict) -> bool {
+    let is_roman = |n: &[u8]| n == b"MacRomanEncoding" || n == b"WinAnsiEncoding";
+    match font.get(b"Encoding").map(|e| doc.resolve(e)).as_deref() {
+        Some(Object::Name(n)) => is_roman(n),
+        Some(Object::Dict(e)) => e.get(b"BaseEncoding").map(|b| doc.resolve(b)).is_none_or(|b| matches!(&*b, Object::Name(n) if is_roman(n))),
+        _ => false,
     }
 }
 

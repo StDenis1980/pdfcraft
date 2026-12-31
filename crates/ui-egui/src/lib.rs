@@ -37,6 +37,7 @@ macro_rules! tl_ctx {
         $crate::i18n::tr_ctx($crate::i18n::current(), $context, $s)
     };
 }
+mod assistant;
 pub mod canvas;
 mod chrome;
 pub use combine_ui::{CombineView, Lock as CombineLock, SortKey};
@@ -45,6 +46,7 @@ pub mod control;
 mod menus;
 mod properties_session;
 pub mod settings_file;
+mod tinta_consent_card;
 pub mod tinta_feedback;
 pub mod tinta_reports;
 pub mod tinta_share;
@@ -320,6 +322,10 @@ pub struct PdfCraftApp {
     pub units: units::Unit,
     /// Whether page-defined art, trim and bleed boxes are shown.
     pub show_page_boxes: bool,
+    /// View ▸ Show/Hide ▸ Grid: a line every inch (every centimetre in metric units) over each page, for the session.
+    pub show_grid: bool,
+    /// View ▸ Show/Hide ▸ Snap to grid: a dragged object's top left corner lands on a grid line.
+    pub snap_to_grid: bool,
     /// The paper Create ▸ Blank page makes (#5644): the system region's.
     pub blank_paper: paper::Paper,
     /// Explicit CLI/control mode lasts for this session and is never persisted.
@@ -694,6 +700,8 @@ pub struct PdfCraftApp {
     /// The Compare Files dialog's Pages field: the new file's pages to compare, empty for all.
     pub compare_pages: String,
     pub compare: Option<compare_ui::CompareState>,
+    /// The built-in assistant: its panel and the request in progress.
+    pub(crate) assist: assistant::AssistState,
     /// The JavaScript console.
     pub js_console: js_ui::JsConsole,
     #[cfg(not(target_arch = "wasm32"))]

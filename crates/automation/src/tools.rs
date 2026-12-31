@@ -168,6 +168,16 @@ pub fn tools() -> Vec<ToolDef> {
                 "dpi": {"type":"number","minimum":72,"maximum":600},
                 "language": {"type":"string"}, "skip_text_pages": {"type":"boolean"}
             }), &["paths","out_dir","steps"])),
+        t("folder_find", "Find text in files and folders", "Search the text of every PDF in files and folders for a phrase (case- and accent-insensitive, as text_find) and return, per file, the matches with page number, matched text and the line they sit on. Reads one file at a time without opening it as a document, so no tab changes. recursive defaults to true. Stops after limit matches (default 200) or 2000 files, then complete is false; per_file caps one file's matches (default 5); at most 5000 pages of one file are read. Files that can't be read (damaged, password-protected) are listed in skipped, with links; the search goes on. Scanned pages without a text layer find nothing: run OCR first. Discovery is bounded to 10000 entries and 64 folder levels.")
+            .ro()
+            .cmd("edit.search_folder")
+            .with(schema(json!({
+                "paths": {"type":"array","items":{"type":"string"},"minItems":1,"maxItems":1000},
+                "query": {"type":"string","minLength":1},
+                "recursive": {"type":"boolean"},
+                "limit": {"type":"integer","minimum":1,"maximum":5000},
+                "per_file": {"type":"integer","minimum":1,"maximum":100}
+            }), &["paths","query"])),
         t("doc_fix_hairlines", "Fix hairlines", "Print production: strokes narrower than narrower_than points on the page (after every transformation; zero-width lines always) are given width points, in page content and form XObjects; Type 3 glyphs and tiling patterns only when asked, changed in place wherever they are used. Both widths at most 10. Returns fixed (strokes), pages, and elsewhere (glyphs and patterns changed that something outside pages also uses); nothing to fix gives 0 and no edit.")
             .cmd("prepress.hairlines")
             .with(schema(
@@ -365,6 +375,9 @@ pub fn tools() -> Vec<ToolDef> {
         t("page_reverse", "Reverse pages", "Reverse the order of pages among the positions they occupy: the listed pages (at least two), or the whole document when pages is omitted. Undoable.")
             .cmd("page.reverse")
             .with(schema(json!({ "doc": doc(), "pages": pages("to reverse (default: all)") }), &["doc"])),
+        t("page_trim_margins", "Remove white margins", "Crop each listed page (default: all) to the area that has marks on it, plus a few points of room. A blank page or one with no white edge is left as it is; unreadable_pages lists pages that could not be drawn to measure (also left as they are). Sets the crop box; undoable in one step.")
+            .cmd("page.trim_margins")
+            .with(schema(json!({ "doc": doc(), "pages": pages("to trim (default: all)") }), &["doc"])),
         t("page_insert_blank", "Insert a blank page", "Insert a blank page so it becomes page `at`. Size defaults to the neighbouring page. Undoable.")
             .cmd("page.insert_blank")
             .with(schema(
@@ -1180,9 +1193,16 @@ pub fn tools() -> Vec<ToolDef> {
                 json!({ "doc": doc(), "layer": { "type": ["string", "integer"], "description": "A layer name, or a 1-based position in doc_info's layers." }, "visible": { "type": "boolean" } }),
                 &["doc", "layer", "visible"],
             )),
-        t("comments_hide", "Hide all comments", "Hide or show every comment on the page (fields and links still draw). A view setting: the file doesn't change.")
+        t("comments_hide", "Hide all comments", "Hide or show every comment on the page (fields and links still draw), or with group only one group of kinds: groups hide separately from each other and from hide-all. A view setting: the file doesn't change.")
             .cmd("comment.hide_all")
-            .with(schema(json!({ "doc": doc(), "hidden": { "type": "boolean", "description": "Default true." } }), &["doc"])),
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "hidden": { "type": "boolean", "description": "Default true." },
+                    "group": { "type": "string", "enum": ["markup", "notes", "drawing"], "description": "Only this group: markup (highlight, underline, strikethrough, squiggly), notes (note, text box, caret) or drawing (ink, line, shapes, stamp, file attachment). Without it, every comment." }
+                }),
+                &["doc"],
+            )),
         t("view_reading_colors", "Set reading colours", "Set the document's reading colours (Acrobat's Replace Document Colors, in the Reading Options): solid text and line-art paints are remapped for readability and the page clears to the background colour in page_render. A view setting: the file doesn't change. mode is one of: off, black-on-white, white-on-black, yellow-on-black, green-on-black, or custom (which takes text and background as #RRGGBB). only_black maps only near-black paints (default false) and line_art also maps line-art paints (default true); both override the mode's preset. A flag that differs from the mode's preset default makes the returned mode read custom, because the resulting params no longer match any preset. Returns the resulting setting.")
             .cmd("a11y.reading_options")
             .with(schema(
@@ -1618,7 +1638,7 @@ pub fn tools() -> Vec<ToolDef> {
         t("doc_export_office", "Export to Word, PowerPoint, HTML, RTF or Markdown", "Export a PDF ▸ Word (.docx), PowerPoint (.pptx, one slide per page), HTML (.html, one file with images inline), RTF (.rtf) or Markdown (.md or .markdown: pipe tables, images left out), chosen by path's extension: text, headings, bold and italic. HTML uses rich styling by default; set html_mode to simple for CSS-free headings, paragraphs, emphasis and tables. Simple HTML keeps text and inline images but omits colour and layout styling. Word uses inferred tables, bordered only along the grid lines the page draws, and positioned editable shapes on pages with artwork, rotated or large text; each source page retains its size. Font matching and vector graphics remain limited. Export reads forms 50 deep and up to 50 000 a page, counting forms the page draws itself. Pages that go past either limit, or that have pictures past what one export may hold or decode, are listed in truncated_pages, with a warning; what was left out is missing.")
             .cmd("export.docx")
             .with(schema(json!({ "doc": doc(), "path": { "type": "string" }, "html_mode": { "type": "string", "enum": ["rich", "simple"], "default": "rich" } }), &["doc", "path"])),
-        t("pdfa_verify", "Verify PDF/A", "Standards ▸ Verify PDF/A compliance: the PDF/A-2b or 3b rules the document breaks (ISO 19005 clause, message, page, whether Save as PDF/A can fix it), plus what it declares. `no_findings` is true when PdfCraft's own checks (a part of the standard, not a validator) report nothing; it does not promise the file conforms, so run a PDF/A validator before sending it where conformance is required. Fails, rather than reporting no findings, on a document whose objects could not be read.")
+        t("pdfa_verify", "Verify PDF/A", "Standards ▸ Verify PDF/A compliance: the PDF/A-2b or 3b rules the document breaks (ISO 19005 clause, message, page, whether Save as PDF/A can fix it), plus what it declares. `no_findings` is true when PdfCraft's own checks (a part of the standard, not a validator) report nothing; it does not promise the file conforms (for one, glyph widths are compared with the font program only for TrueType fonts with a Roman encoding and Identity-encoded CID TrueType fonts, not for Type 1, CFF or symbolic fonts), so run a PDF/A validator before sending it where conformance is required. Fails, rather than reporting no findings, on a document whose objects could not be read.")
             .ro()
             .cmd("standards.pdfa")
             .with(schema(json!({ "doc": doc(), "level": { "type": "string", "enum": ["2b", "3b"], "description": "Default 2b." } }), &["doc"])),
@@ -1884,6 +1904,17 @@ pub fn tools() -> Vec<ToolDef> {
             .ro()
             .cmd("edit.edit_text")
             .with(schema(json!({ "doc": doc(), "page": { "type": "integer", "minimum": 1 } }), &["doc", "page"])),
+        t("images_align", "Align or distribute images", "Line up several of a page's images (numbers from page_images, 2 to 200, or 3 or more to distribute) by their visible boxes, as one Undo step: action left, right, top, bottom (all to that edge of the outermost one), center (their centres on one vertical line, the middle of the group's box), middle (on one horizontal line), distribute_horizontal or distribute_vertical (equal gaps between neighbours, the two outermost staying put). Images are moved, not resized, so turns and crops stay as they are. The result gives each image's new rect in top-left-origin points.")
+            .cmd("edit.edit_text")
+            .with(schema(
+                json!({
+                    "doc": doc(),
+                    "page": { "type": "integer", "minimum": 1 },
+                    "images": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "minItems": 2, "maxItems": 200, "uniqueItems": true },
+                    "action": { "type": "string", "enum": ["left", "right", "top", "bottom", "center", "middle", "distribute_horizontal", "distribute_vertical"] }
+                }),
+                &["doc", "page", "images", "action"],
+            )),
         t("image_edit", "Edit an image", "Change one of a page's images (number from page_images): action move (rect: new full placement box in top-left-origin points, based on page_images.rect), crop (rect: the part to keep, top-left-origin points; the pixels stay in place and page_images.visible_rect shows the result; a later move carries the crop along), remove_crop (remove a crop created by PdfCraft while preserving clipping paths from the original document), rotate (quarters clockwise, default 1), rotate_by (degrees: any angle clockwise about the visible centre; the box in page_images then becomes the turned image's bounding box), transform (matrix: 6 numbers [a, b, c, d, e, f] in top-left-origin points, applied after the current placement so a point (x, y) of the image moves to (a·x + c·y + e, b·x + d·y + f); finite, with a·d − b·c not 0; the box in page_images becomes the transformed image's bounding box), flip_horizontal (reflect left/right on the displayed page), flip_vertical (reflect top/bottom on the displayed page; both flip actions follow the page rotation), replace (path: an image file, drawn in the same place), delete, opacity (opacity: 0 transparent to 1 opaque; Form artwork applies it to each thing it draws, so where a form without a transparency group overlaps its own shapes the overlap shows darker; setting it again replaces the value, setting the value already in effect is refused, and page_images.opacity reports it), ungroup (Form artwork only: its content is drawn in place, so its text becomes editable with text_paragraphs/text_edit and its pictures separate; refused for knockout groups and for transparency groups that blend inside, are drawn translucent or blend in a colour space other than the page's, which would composite differently, and for forms whose /DefaultGray, /DefaultRGB or /DefaultCMYK the page doesn't share, which would stop remapping their colours), or arrange: bring_to_front, send_to_back, bring_forward, send_backward (reorder stacking order among content on the page; errors when the image is already at the requested limit; arranging an added image converts it into an ordinary page image). Undoable. The selected image crop transforms with its pixels, isolating shared path scopes while retaining neighboring painting. Text-outline clips return a clear error. Rotation/flip use the visible centre. Form artwork supports move/resize/rotate/flip/delete as a group; replace and image_save only support raster images.")
             .cmd("edit.edit_text")
             .with(schema(

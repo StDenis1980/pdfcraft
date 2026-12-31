@@ -1,0 +1,5 @@
+TabPanel "Assistant"
+  Button "Move tab group"
+  Label "Assistant"
+  Button "Close Assistant"
+  Label "The built-in assistant is off. Turn it on, choose a connection and a model in Preferences › AI Integrations."

@@ -322,6 +322,8 @@ pub struct DocView {
 /// [`DocView`], so the page view can hold the view state while they run.
 pub struct PageSession {
     pub(crate) selection_footer_percent: u8,
+    /// Snap to grid is on: the distance in points between grid lines, set by the app each frame.
+    pub(crate) grid_snap: Option<f32>,
     /// The pages placed in the last run of the page body (this pass's while the body runs), with their pictures.
     pub placed: Vec<PlacedPage>,
     /// The text selection, and the selection gesture in progress.
@@ -471,6 +473,7 @@ impl PageSession {
             marks_waiting: None,
             texts: HashMap::new(),
             selection_footer_percent: 0,
+            grid_snap: None,
             text_links: HashMap::new(),
             text_failed: HashSet::new(),
             text_queue: None,
@@ -544,6 +547,8 @@ pub enum ViewAction {
     },
     /// Paste copied pages after the selection.
     PastePages,
+    /// Insert what the system clipboard holds (text or a picture) as pages.
+    InsertClipboard,
     /// Enhance ▸ Camera image: straighten what the corners enclose.
     EnhanceCamera,
     /// Leave Enhance ▸ Camera image (Cancel before Enhance page, Done after it).
@@ -1201,6 +1206,8 @@ struct PageBodyCx<'a> {
     today: (i64, u32, u32),
     units: crate::units::Unit,
     shown_boxes: &'a [[Option<[f64; 4]>; 3]],
+    /// The distance in points between grid lines, when the grid is shown.
+    grid: Option<f32>,
     find_marks: &'a [TextMark],
     /// Select All of the document applies ([`DocView::all_text_active`]): every placed page's text is painted selected.
     all_text: bool,
@@ -1772,6 +1779,9 @@ fn page_body(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallbac
         .collect();
     for (page, xf, _) in &tabs {
         crate::shown_boxes::paint_shown(ui.painter(), xf, cx.info, *page, cx.shown_boxes);
+        if let Some(step) = cx.grid {
+            crate::shown_boxes::paint_grid(ui.painter(), xf, cx.info, *page, step);
+        }
     }
     // 5. The overlays.
     page_overlays::PageBackdrop::new(
@@ -2168,6 +2178,7 @@ pub fn document_area_at(app: &mut PdfCraftApp, index: usize, rect: Rect, ui: &mu
     let view_key = view.view_key();
     let all_text = view.all_text_active();
     let shown_boxes = if app.show_page_boxes { view.shown_boxes.get(doc) } else { Default::default() };
+    view.session.grid_snap = app.snap_to_grid.then(|| crate::shown_boxes::grid_step(app.units));
     let DocView { view: state, session, momentary, revisions, reports, page_sizes, .. } = &mut *view;
     let tools = page_tools::PageToolCx {
         doc,
@@ -2241,6 +2252,7 @@ pub fn document_area_at(app: &mut PdfCraftApp, index: usize, rect: Rect, ui: &mu
         today: app.session.today(),
         units: app.units,
         shown_boxes: &shown_boxes,
+        grid: app.show_grid.then(|| crate::shown_boxes::grid_step(app.units)),
         find_marks: &find_marks,
         all_text,
         table_preview: table_preview.as_ref(),
@@ -2645,6 +2657,7 @@ fn apply_frame_requests(app: &mut PdfCraftApp, ctx: &egui::Context, index: usize
         }
         Some(crate::edit_text_ui::ImageAction::Redact(page, index)) => app.redact_page_image(ctx, page, index),
         Some(crate::edit_text_ui::ImageAction::Link(page, index)) => app.link_page_image(page, index),
+        Some(crate::edit_text_ui::ImageAction::RotateByAngle(page, i)) => app.open_image_angle(page, i),
         Some(crate::edit_text_ui::ImageAction::Recognize(page)) => app.recognize_text_on_page(ctx, page),
         Some(crate::edit_text_ui::ImageAction::AddComment(page, i)) => {
             if let Some(d) = app.session.get(app.views[index].id) {

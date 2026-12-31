@@ -13,7 +13,9 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod actions;
+pub mod align;
 pub mod autotag;
+mod trim_margins;
 pub use pdfcraft_brand as brand;
 mod bates_files;
 pub use bates_files::{BATES_AFFIX_CHARS, BATES_MAX_BYTES, BATES_MAX_DIGITS, BATES_MAX_FILES, BatesError, BatesFormat, BatesSpan};
@@ -37,6 +39,7 @@ pub mod export;
 pub mod field_table;
 mod fill_sign;
 pub mod find_replace;
+pub mod folder_search;
 mod history;
 mod image_alpha;
 pub mod js;

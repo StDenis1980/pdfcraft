@@ -10,8 +10,11 @@ pub mod bookmark_styles_ui;
 pub(super) mod comment_props;
 pub(super) mod convert_colours_ui;
 pub(crate) mod duplicate_field;
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) mod folder_search_ui;
 pub(super) mod hairlines_ui;
 pub(crate) mod host;
+pub(super) mod image_angle_ui;
 pub(super) mod marks_picture;
 pub(super) mod marks_ui;
 pub(crate) mod page_dialogs;

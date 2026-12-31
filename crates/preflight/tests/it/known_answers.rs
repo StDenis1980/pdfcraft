@@ -282,6 +282,18 @@ fn the_form_must_not_ask_viewers_for_appearances_clause_6_4_1() {
 }
 
 #[test]
+fn a_form_that_needs_rendering_or_has_xfa_is_reported_clause_6_4_2() {
+    let page = "<< /Type /Page /Parent 2 0 R >>";
+    let packet = a2b_packet(None);
+    let plain = page_document(page, Some(packet.as_str()), "/AcroForm << /Fields [] >>", &[], "");
+    assert_not_reported(&plain, Level::A2b, "6.4.2");
+    let xfa = page_document(page, Some(packet.as_str()), "/AcroForm << /Fields [] /XFA [] >>", &[], "");
+    assert_reported(&xfa, Level::A2b, "6.4.2");
+    let rendering = page_document(page, Some(packet.as_str()), "/NeedsRendering true", &[], "");
+    assert_reported(&rendering, Level::A2b, "6.4.2");
+}
+
+#[test]
 fn forbidden_annotation_types_are_reported_clause_6_3_1() {
     let page = "<< /Type /Page /Parent 2 0 R /Annots [5 0 R] >>";
     let packet = a2b_packet(None);

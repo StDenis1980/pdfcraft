@@ -79,6 +79,7 @@ impl Automation {
             "doc_bates_multi" => self.doc_bates_multi(&a)?,
             "doc_open" => self.doc_open(&a)?,
             "doc_batch" => self.doc_batch(&a)?,
+            "folder_find" => self.folder_find(&a)?,
             // The listing reads session state only: whether a document may be saved in place
             // is a filesystem check, so doc_open and doc_info report it, one document at a time.
             "doc_list" => json!({ "documents": self.session.docs().iter().map(summary).collect::<Vec<_>>() }),
@@ -185,6 +186,13 @@ impl Automation {
                     None => (0..self.doc(&a)?.info.pages.len()).collect(),
                 };
                 self.apply(&a, Edit::ReversePages { pages })?
+            }
+            "page_trim_margins" => {
+                let pages = match a.opt_ints("pages")? {
+                    Some(_) => self.pages(&a, "pages")?,
+                    None => (0..self.doc(&a)?.info.pages.len()).collect(),
+                };
+                self.trim_margins(&a, &pages)?
             }
             "page_insert_blank" => self.insert_blank(&a)?,
             "page_insert_file" => self.insert_file(&a)?,
@@ -462,6 +470,63 @@ impl Automation {
                     })
                     .collect();
                 json!({ "page": page + 1, "count": list.len(), "images": list })
+            }
+            "images_align" => {
+                let page = self.page(&a)?;
+                let numbers = a.ints("images")?;
+                let action = a.str("action")?;
+                let distribute = action.starts_with("distribute");
+                let count = self.doc(&a)?.page_images(page).len();
+                if numbers.len() < 2 || numbers.len() > 200 || (distribute && numbers.len() < 3) {
+                    return Err(ToolError::InvalidArgs(
+                        if distribute { "distribute needs 3 or more images" } else { "images needs 2 or more image numbers" }.into(),
+                    ));
+                }
+                let mut indices = Vec::new();
+                for k in numbers {
+                    if k < 1 || k as usize > count {
+                        return Err(ToolError::InvalidArgs(format!("image {k} is out of range: page {} has {count} images", page + 1)));
+                    }
+                    if indices.contains(&(k as usize - 1)) {
+                        return Err(ToolError::InvalidArgs(format!("image {k} is listed twice")));
+                    }
+                    indices.push(k as usize - 1);
+                }
+                // An image is found among the page's selectable objects by where it sits.
+                let targets: Vec<_> = {
+                    let doc = self.doc(&a)?;
+                    let images = doc.page_images(page);
+                    let objects = doc.editable_objects(page).map_err(failed)?;
+                    let near = |p: [f64; 4], q: [f64; 4]| p.iter().zip(q).all(|(x, y)| (x - y).abs() < 0.01);
+                    indices
+                        .iter()
+                        .map(|&i| {
+                            let at = images[i].rect.map(f64::from);
+                            objects
+                                .iter()
+                                .find(|o| {
+                                    matches!(o.target.kind, pdfcraft_engine::ObjectKind::Image | pdfcraft_engine::ObjectKind::Added)
+                                        && near(o.rect, at)
+                                })
+                                .map(|o| o.target)
+                                .ok_or_else(|| failed(format!("image {} can't be selected with other objects", i + 1)))
+                        })
+                        .collect::<Result<_>>()?
+                };
+                let (edit, _) = self.doc(&a)?.align_objects(page, &targets, action).map_err(failed)?;
+                self.apply(&a, edit)?;
+                let list = self.doc(&a)?.page_images(page);
+                let info = &self.doc(&a)?.info.pages[page];
+                let moved: Vec<Value> = indices
+                    .iter()
+                    .filter_map(|&i| {
+                        let rect = list.get(i)?.rect;
+                        let (u, v) = (info.user_to_view(rect[0] as f32, rect[1] as f32), info.user_to_view(rect[2] as f32, rect[3] as f32));
+                        let r = |x: f32| (f64::from(x) * 100.0).round() / 100.0;
+                        Some(json!({"image": i + 1, "rect": [r(u[0].min(v[0])), r(u[1].min(v[1])), r(u[0].max(v[0])), r(u[1].max(v[1]))]}))
+                    })
+                    .collect();
+                json!({"page": page + 1, "images": moved})
             }
             "image_edit" | "image_save" => {
                 let page = self.page(&a)?;

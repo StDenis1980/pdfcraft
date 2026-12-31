@@ -312,7 +312,50 @@ impl Session {
             return false;
         }
         doc.config.hide_comments = hide;
-        doc.renderer = RenderPool::new(doc.display.clone(), render_threads(), display_config(&doc.config));
+        doc.renderer = RenderPool::new(doc.display.clone(), render_threads(), crate::live_scripts::screen_config(doc));
+        doc.generation += 1;
+        true
+    }
+
+    /// The comment kinds each "Hide …" command covers, as `/Subtype` names.
+    pub fn comment_group(group: &str) -> &'static [&'static str] {
+        match group {
+            "markup" => &["Highlight", "Underline", "StrikeOut", "Squiggly"],
+            "notes" => &["Text", "FreeText", "Caret"],
+            "drawing" => &["Ink", "Line", "Square", "Circle", "Polygon", "PolyLine", "Stamp", "FileAttachment"],
+            _ => &[],
+        }
+    }
+
+    /// Hide or show one group of comment kinds ([`Self::comment_group`]), leaving the other groups as they are.
+    pub fn set_comment_group_hidden(&mut self, id: DocId, group: &str, hide: bool) -> bool {
+        let Some(doc) = self.docs.iter().find(|d| d.id == id) else { return false };
+        let kinds = Self::comment_group(group);
+        if kinds.is_empty() {
+            return false;
+        }
+        let mut now: Vec<String> = doc.config.hidden_comment_types.iter().filter(|k| !kinds.contains(&k.as_str())).cloned().collect();
+        if hide {
+            now.extend(kinds.iter().map(|k| (*k).to_owned()));
+        }
+        self.set_hidden_comment_types(id, now)
+    }
+
+    /// Whether every kind of a group is hidden.
+    pub fn comment_group_hidden(&self, id: DocId, group: &str) -> bool {
+        let kinds = Self::comment_group(group);
+        !kinds.is_empty() && self.get(id).is_some_and(|d| kinds.iter().all(|k| d.hidden_comment_types().iter().any(|h| h == k)))
+    }
+
+    /// Hide only the comments of these kinds (`Highlight`, `Text`, `FreeText`…), or with an empty list show them
+    /// all again. Returns whether anything changed. A view setting: the file is not changed.
+    pub fn set_hidden_comment_types(&mut self, id: DocId, kinds: Vec<String>) -> bool {
+        let Some(doc) = self.docs.iter_mut().find(|d| d.id == id) else { return false };
+        if *doc.config.hidden_comment_types == kinds {
+            return false;
+        }
+        doc.config.hidden_comment_types = std::sync::Arc::new(kinds);
+        doc.renderer = RenderPool::new(doc.display.clone(), render_threads(), crate::live_scripts::screen_config(doc));
         doc.generation += 1;
         true
     }

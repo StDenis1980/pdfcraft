@@ -121,6 +121,28 @@ pub fn is_comment_subtype(subtype: &str) -> bool {
     !matches!(subtype, "Link" | "Widget" | "Popup" | "Screen" | "Movie" | "RichMedia" | "3D" | "PrinterMark" | "TrapNet" | "Watermark")
 }
 
+/// The annotations of the given comment kinds (`/Subtype` names such as `Highlight`) as object number and
+/// generation, in page order, for a view that hides those kinds.
+pub fn refs_of_subtypes(doc: &Document, subtypes: &[String]) -> Vec<(i32, i32)> {
+    let Ok(pages) = page_refs(doc) else { return Vec::new() };
+    let mut out = Vec::new();
+    for page in pages {
+        for entry in annots(doc, page) {
+            let Some(r) = entry.as_ref() else { continue };
+            let r = final_ref(doc, r);
+            let obj = doc.get(r);
+            let Some(kind) = obj.as_dict().and_then(|d| d.name(b"Subtype")).map(|s| String::from_utf8_lossy(s).into_owned()) else { continue };
+            if subtypes.contains(&kind)
+                && is_comment_subtype(&kind)
+                && let (Ok(n), g) = (i32::try_from(r.num), i32::from(r.generation))
+            {
+                out.push((n, g));
+            }
+        }
+    }
+    out
+}
+
 /// Where a reference to a reference (`5 0 obj 6 0 R endobj`) ends, as `pdfcraft_render::inspect`
 /// follows it, within a few steps (a cycle stops there).
 pub(crate) fn final_ref(doc: &Document, mut r: ObjRef) -> ObjRef {

@@ -139,6 +139,12 @@ pub(crate) fn with_live_view(doc: &Document, config: pdfcraft_render::RenderConf
         .filter_map(|f| live.shown.get(&f.name).map(|d| (f, on_screen(*d))))
         .flat_map(|(f, on)| f.widgets.iter().filter_map(move |w| object(w).map(|(n, g)| (n, g, on))))
         .collect();
+    let mut annotations = annotations;
+    if !config.hidden_comment_types.is_empty()
+        && let Ok(cos) = pdfcraft_cos::Document::open_with_password(doc.display.clone(), config.password.as_deref())
+    {
+        annotations.extend(pdfcraft_annot::refs_of_subtypes(&cos, &config.hidden_comment_types).into_iter().map(|(n, g)| (n, g, false)));
+    }
     let appearances: Vec<(i32, i32, i32, i32)> = doc
         .form
         .iter()

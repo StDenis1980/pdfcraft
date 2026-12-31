@@ -109,6 +109,11 @@ impl crate::Document {
         Ok(pdfcraft_preflight::verify(&editor.cos, level))
     }
 
+    /// The embedded fonts whose glyph widths [`Self::pdfa_verify`] did not compare with the font program.
+    pub fn pdfa_widths_not_compared(&self) -> Vec<String> {
+        self.editor.as_ref().map(|e| pdfcraft_preflight::widths_not_compared(&e.cos)).unwrap_or_default()
+    }
+
     /// The standards the document declares (Standards panel).
     pub fn standards(&self) -> pdfcraft_preflight::Declared {
         self.editor.as_ref().map(|e| pdfcraft_preflight::declared(&e.cos)).unwrap_or_default()

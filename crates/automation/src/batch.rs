@@ -201,6 +201,87 @@ impl Discovery {
     }
 }
 
+/// Most PDFs `folder_find` reads in one call.
+const FIND_MAX_FILES: usize = 2_000;
+
+impl Automation {
+    /// Search the text of every PDF in files and folders for a phrase, the way `text_find` searches
+    /// one open document. Files are read one at a time and not opened as documents, so the call
+    /// changes no tab; a file that can't be read is reported and the search goes on.
+    pub(crate) fn folder_find(&self, args: &Args) -> Result<Value> {
+        let query = args.str("query")?;
+        if query.trim().is_empty() {
+            return Err(Args::wrong("query", "a phrase to look for"));
+        }
+        let recursive = args.opt_bool("recursive")?.unwrap_or(true);
+        let limit = usize::try_from(args.opt_int("limit")?.unwrap_or(200).clamp(1, 5000)).unwrap_or(200);
+        let per_file = usize::try_from(args.opt_int("per_file")?.unwrap_or(5).clamp(1, 100)).unwrap_or(5);
+        let paths = args.strs("paths")?;
+        if paths.is_empty() || paths.len() > 1000 {
+            return Err(Args::wrong("paths", "1 to 1000 files or folders"));
+        }
+        let mut discovery = Discovery { files: BTreeMap::new(), skipped: Vec::new(), seen: HashSet::new(), visited: 0 };
+        // No folder is an output folder here, so nothing is left out for being inside it.
+        let nowhere = Path::new("\0");
+        for path in paths {
+            let resolved = self.resolve(path, false)?;
+            let original = self.root.as_ref().map_or_else(|| PathBuf::from(path), |root| root.join(path));
+            if linked(&original.symlink_metadata().map_err(failed)?) {
+                return Err(failed("search roots must be regular files or folders, not links"));
+            }
+            let real = absolute(&resolved)?;
+            let relative = if real.is_dir() { PathBuf::new() } else { PathBuf::from(real.file_name().ok_or_else(|| failed("input has no name"))?) };
+            discovery.walk(&real, &relative, nowhere, recursive, 0)?;
+        }
+        let mut files = Vec::new();
+        let mut skipped = discovery.skipped;
+        let (mut searched, mut total) = (0usize, 0usize);
+        let mut complete = true;
+        for (path, _) in discovery.files {
+            let is_pdf = path.extension().and_then(std::ffi::OsStr::to_str).is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+            if !is_pdf {
+                continue;
+            }
+            if total >= limit || searched >= FIND_MAX_FILES {
+                complete = false;
+                break;
+            }
+            // Check confinement and links again before reading a discovered file.
+            let outcome: Result<Vec<Value>> = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let current = self.resolve(path.to_str().ok_or_else(|| failed("path is not UTF-8"))?, false)?;
+                if linked(&path.symlink_metadata().map_err(failed)?) || absolute(&current)? != path {
+                    return Err(failed("path changed after discovery"));
+                }
+                let mut input = Vec::new();
+                std::fs::File::open(&current).map_err(failed)?.take(MAX_INPUT + 1).read_to_end(&mut input).map_err(failed)?;
+                if input.len() as u64 > MAX_INPUT {
+                    return Err(failed("file exceeds 512 MiB"));
+                }
+                let found = pdfcraft_engine::folder_search::search_bytes(Arc::new(input), query, per_file, &|| true).map_err(failed)?;
+                let found: Vec<Value> = found
+                    .into_iter()
+                    .map(|f| {
+                        let (line, _) = crate::pages::clip_match_text(f.line);
+                        json!({"page": f.page, "text": f.text, "line": line})
+                    })
+                    .collect();
+                Ok(found)
+            }))
+            .unwrap_or_else(|_| Err(failed("reading this file failed unexpectedly")));
+            searched += 1;
+            match outcome {
+                Ok(found) if found.is_empty() => {}
+                Ok(found) => {
+                    total += found.len();
+                    files.push(json!({"path": path.to_string_lossy(), "matches": found}));
+                }
+                Err(e) => skipped.push(json!({"path": path.to_string_lossy(), "status": "error", "error": e.to_string()})),
+            }
+        }
+        Ok(json!({"query": query, "searched": searched, "match_count": total, "files": files, "skipped": skipped, "complete": complete}))
+    }
+}
+
 impl Automation {
     pub(crate) fn doc_batch(&self, args: &Args) -> Result<Value> {
         let recipe = Recipe::parse(self, args)?;
@@ -464,6 +545,37 @@ mod tests {
         assert_eq!(report["files"][0]["status"], "planned", "{report}");
         assert!(report["files"][0]["output"].as_str().unwrap().ends_with("out/a.pdf"), "{report}");
         assert!(!dir.path().join("out").exists());
+    }
+
+    /// `folder_find` lists the files whose text holds the phrase, in sub-folders too, finds
+    /// "Alcalá" from "alcala", and carries on past a file that is not a PDF it can read.
+    #[test]
+    fn folder_find_reports_matching_files_and_skips_unreadable_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("invoices/2026")).unwrap();
+        let session = Session::new();
+        let write = |name: &str, text: &str| std::fs::write(dir.path().join(name), &*session.create_from_text("Doc", text).unwrap()).unwrap();
+        write("invoices/a.pdf", "Factura 0042 Calle Alcalá 12");
+        write("invoices/2026/b.pdf", "Nothing of interest here");
+        std::fs::write(dir.path().join("invoices/broken.pdf"), b"not a pdf").unwrap();
+        std::fs::write(dir.path().join("invoices/notes.txt"), b"alcala").unwrap();
+        let auto = Automation::new().with_root(dir.path()).unwrap();
+        let found = auto.folder_find(&Args(&json!({"paths":["invoices"],"query":"alcala"}))).unwrap();
+        let files = found["files"].as_array().unwrap();
+        assert_eq!(files.len(), 1, "{found}");
+        assert!(files[0]["path"].as_str().unwrap().ends_with("a.pdf"), "{found}");
+        assert_eq!(files[0]["matches"][0]["page"], 1, "{found}");
+        assert!(files[0]["matches"][0]["line"].as_str().unwrap().contains("Factura"), "{found}");
+        assert!(found["skipped"].as_array().unwrap().iter().any(|f| f["path"].as_str().unwrap().ends_with("broken.pdf")), "{found}");
+        assert_eq!(found["searched"], 3, "{found}");
+        // Without recursion the sub-folder's file isn't read.
+        let flat = auto.folder_find(&Args(&json!({"paths":["invoices"],"query":"interest","recursive":false}))).unwrap();
+        assert!(flat["files"].as_array().unwrap().is_empty(), "{flat}");
+        let deep = auto.folder_find(&Args(&json!({"paths":["invoices"],"query":"interest"}))).unwrap();
+        assert_eq!(deep["files"].as_array().unwrap().len(), 1, "{deep}");
+        // A folder outside the root is refused.
+        assert!(auto.folder_find(&Args(&json!({"paths":["../"],"query":"x"}))).is_err());
+        assert!(auto.folder_find(&Args(&json!({"paths":["invoices"],"query":"  "}))).is_err(), "an empty phrase finds nothing useful");
     }
 
     /// #6893: `out` is created by another run just after this one was told it was missing.

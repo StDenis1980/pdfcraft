@@ -271,6 +271,23 @@ impl PdfCraftApp {
         }
     }
 
+    /// Page ▸ Insert pages from clipboard: the image (one page at its size) or text the user copied goes in as new
+    /// pages after the selected ones, as Insert pages from file does with a file.
+    pub(crate) fn insert_from_clipboard(&mut self, ctx: &egui::Context) {
+        let (name, bytes) = match self.read_clipboard() {
+            Some(Clip::Image { width, height, rgba }) => match png_from_rgba(width, height, &rgba) {
+                Ok(png) => ("Clipboard.png".to_owned(), png),
+                Err(e) => return self.notify_fmt("Couldn't insert the clipboard: {e}", &[("e", &e)]),
+            },
+            Some(Clip::Text(t)) => match self.session.create_from_text("Clipboard", &t) {
+                Ok(pdf) => ("Clipboard.pdf".to_owned(), (*pdf).clone()),
+                Err(e) => return self.notify_fmt("Couldn't insert the clipboard: {e}", &[("e", &e.to_string())]),
+            },
+            Some(Clip::Files(_)) | None => return self.notify_tr("The clipboard has no image or text"),
+        };
+        self.insert_each(ctx, [Ok((name, bytes))]);
+    }
+
     /// Create a new document from clipboard contents.
     pub fn create_from_clip(&mut self, clip: Clip) -> Result<(), String> {
         let created = match clip {

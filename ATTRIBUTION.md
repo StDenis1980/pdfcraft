@@ -4,7 +4,7 @@
 
 Every asset PdfCraft includes, bundles or uses to build its published material, with its author, source and licence. The policy is in [AGENTS.md](AGENTS.md) §1. The machine-readable list, with the SHA-256 of every asset, is [ATTRIBUTION.toml](ATTRIBUTION.toml). Licence texts are kept beside the assets and summarised in [NOTICE](NOTICE).
 
-## In this repository (145)
+## In this repository (154)
 
 | Asset | Title | Author | Licence | Source | Used for |
 |---|---|---|---|---|---|
@@ -153,6 +153,15 @@ Every asset PdfCraft includes, bundles or uses to build its published material, 
 | `assets/file-icons/pdf.icns` | Tinta Office document icon for .pdf files (macOS icon) | Tinta Office contributors | MIT OR Apache-2.0 | Contributor-original, drawn in code by packaging/file-icons.py (see assets/file-icons/README.md) | File-type icon of the installed app: the ProgID's DefaultIcon on Windows, the hicolor mimetypes icon on Linux, CFBundleTypeIconFile on macOS |
 | `assets/file-icons/pdf.ico` | Tinta Office document icon for .pdf files (Windows icon, 16-256 px) | Tinta Office contributors | MIT OR Apache-2.0 | Contributor-original, drawn in code by packaging/file-icons.py (see assets/file-icons/README.md) | File-type icon of the installed app: the ProgID's DefaultIcon on Windows, the hicolor mimetypes icon on Linux, CFBundleTypeIconFile on macOS |
 | `assets/file-icons/pdf.svg` | Tinta Office document icon for .pdf files (Linux scalable icon) | Tinta Office contributors | MIT OR Apache-2.0 | Contributor-original, drawn in code by packaging/file-icons.py (see assets/file-icons/README.md) | File-type icon of the installed app: the ProgID's DefaultIcon on Windows, the hicolor mimetypes icon on Linux, CFBundleTypeIconFile on macOS |
+| `assets/icons/distribute-horizontal.svg` | Icon "distribute-horizontal" | PdfCraft contributors | MIT OR Apache-2.0 | Contributor-original, drawn for this app in the style of the Lucide icons | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/distribute-vertical.svg` | Icon "distribute-vertical" | PdfCraft contributors | MIT OR Apache-2.0 | Contributor-original, drawn for this app in the style of the Lucide icons | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/align-start-vertical.svg` | Lucide icon "align-start-vertical" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-start-vertical.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/align-center-vertical.svg` | Lucide icon "align-center-vertical" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-center-vertical.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/align-end-vertical.svg` | Lucide icon "align-end-vertical" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-end-vertical.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/align-start-horizontal.svg` | Lucide icon "align-start-horizontal" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-start-horizontal.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/align-center-horizontal.svg` | Lucide icon "align-center-horizontal" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-center-horizontal.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/align-end-horizontal.svg` | Lucide icon "align-end-horizontal" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/align-end-horizontal.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/grid-3x3.svg` | Lucide icon "grid-3x3" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (lucide-static 1.63.0, icons/grid-3x3.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
 
 ## Compiled in through dependencies (24)
 

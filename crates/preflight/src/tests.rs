@@ -2783,3 +2783,119 @@ fn cid_fonts_get_a_glyph_map_and_lose_their_glyph_set() {
     }
     assert!(font(5).get(b"CIDSet").is_none() && font(5).get(b"FontFile2").is_some(), "the glyph set goes, the program stays");
 }
+
+/// PDF/A-2 6.2.2: a content stream uses only the operators ISO 32000-1 defines, none between
+/// `BX` and `EX` either; the page here draws with every kind of valid one.
+#[test]
+fn content_with_an_undefined_operator_is_reported_clause_6_2_2() {
+    let found = |content: &str| -> bool {
+        let doc = build(
+            &[
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+                "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>",
+                &format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+            ],
+            "",
+        );
+        verify(&doc, Level::A2b).iter().any(|i| i.clause == "6.2.2")
+    };
+    assert!(!found("q 1 0 0 1 10 10 cm 0 0 50 50 re f* Q BT /F1 12 Tf (a) ' 1 2 (b) \" ET"));
+    assert!(found("q 1 0 0 1 10 10 cm 0 0 50 50 re f Qxz"));
+    assert!(found("BX 0 0 50 50 re frobnicate EX"));
+}
+
+/// PDF/A-2 6.2.11.6: a non-symbolic TrueType font needs MacRomanEncoding or WinAnsiEncoding (or a
+/// dictionary built on one); a symbolic font, or a Type 1 font, is not held to it.
+#[test]
+fn a_nonsymbolic_truetype_font_needs_a_roman_encoding_clause_6_2_11_6() {
+    let found = |subtype: &str, flags: u32, encoding: &str| -> bool {
+        let doc = build(
+            &[
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+                "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> >>",
+                &format!("<< /Type /Font /Subtype /{subtype} /BaseFont /Foo /FontDescriptor 5 0 R {encoding} >>"),
+                &format!("<< /Type /FontDescriptor /FontName /Foo /Flags {flags} /FontFile2 6 0 R >>"),
+                "<< /Length 0 >>\nstream\n\nendstream",
+            ],
+            "",
+        );
+        verify(&doc, Level::A2b).iter().any(|i| i.clause == "6.2.11.6")
+    };
+    assert!(found("TrueType", 32, ""));
+    assert!(found("TrueType", 32, "/Encoding /MacExpertEncoding"));
+    assert!(!found("TrueType", 32, "/Encoding /WinAnsiEncoding"));
+    assert!(!found("TrueType", 32, "/Encoding << /BaseEncoding /MacRomanEncoding >>"));
+    assert!(!found("TrueType", 4, ""));
+    assert!(!found("Type1", 32, ""));
+}
+
+/// PDF/A-2 6.2.11.5: a simple TrueType font's `/Widths` must agree with the embedded program for the codes it
+/// names, and a width within rounding passes.
+#[test]
+fn widths_that_differ_from_the_font_program_are_reported_clause_6_2_11_5() {
+    use skrifa::{
+        FontRef, MetadataProvider as _,
+        instance::{LocationRef, Size},
+    };
+    let ttf: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
+    let face = FontRef::new(ttf).unwrap();
+    let upem = f64::from(face.metrics(Size::unscaled(), LocationRef::default()).units_per_em);
+    let real = |c: char| {
+        let gid = face.charmap().map(c).unwrap();
+        f64::from(face.glyph_metrics(Size::unscaled(), LocationRef::default()).advance_width(gid).unwrap()) * 1000.0 / upem
+    };
+    let hex: String = ttf.iter().map(|b| format!("{b:02X}")).collect();
+    let found = |widths: [f64; 3]| -> bool {
+        let w = widths.map(|w| format!("{w}")).join(" ");
+        let doc = build(
+            &[
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+                "<< /Type /Page /Parent 2 0 R /Contents 7 0 R /Resources << /Font << /F1 4 0 R >> >> >>",
+                &format!(
+                    "<< /Type /Font /Subtype /TrueType /BaseFont /Inter /FirstChar 65 /LastChar 67 /Widths [{w}] /Encoding /WinAnsiEncoding /FontDescriptor 5 0 R >>"
+                ),
+                "<< /Type /FontDescriptor /FontName /Inter /Flags 32 /FontFile2 6 0 R >>",
+                &format!("<< /Filter /ASCIIHexDecode /Length {} >>\nstream\n{hex}>\nendstream", hex.len() + 1),
+                "<< /Length 0 >>\nstream\nBT /F1 12 Tf (AB) Tj ET\nendstream",
+            ],
+            "",
+        );
+        verify(&doc, Level::A2b).iter().any(|i| i.clause == "6.2.11.5")
+    };
+    let right = [real('A'), real('B'), real('C')];
+    assert!(!found(right), "the program's own widths pass");
+    assert!(!found(right.map(|w| w.round() + 0.4)), "rounding passes");
+    assert!(found([right[0], right[1] + 60.0, right[2]]), "a width that is off is reported");
+    assert!(!found([right[0], right[1], right[2] + 60.0]), "a glyph the text never shows is not judged (C is not drawn)");
+}
+
+/// A shown embedded font whose widths are not compared (here a TrueType font with no Roman encoding) is named, and
+/// one that is compared, or never shown, is not.
+#[test]
+fn fonts_whose_widths_are_not_compared_are_named() {
+    let ttf: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
+    let hex: String = ttf.iter().map(|b| format!("{b:02X}")).collect();
+    let named = |encoding: &str, text: &str| -> Vec<String> {
+        let doc = build(
+            &[
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+                "<< /Type /Page /Parent 2 0 R /Contents 7 0 R /Resources << /Font << /F1 4 0 R >> >> >>",
+                &format!(
+                    "<< /Type /Font /Subtype /TrueType /BaseFont /Inter /FirstChar 65 /LastChar 67 /Widths [600 600 600] {encoding} /FontDescriptor 5 0 R >>"
+                ),
+                "<< /Type /FontDescriptor /FontName /Inter /Flags 4 /FontFile2 6 0 R >>",
+                &format!("<< /Filter /ASCIIHexDecode /Length {} >>\nstream\n{hex}>\nendstream", hex.len() + 1),
+                &format!("<< /Length 0 >>\nstream\n{text}\nendstream"),
+            ],
+            "",
+        );
+        widths_not_compared(&doc)
+    };
+    assert_eq!(named("", "BT /F1 12 Tf (AB) Tj ET"), ["Inter"]);
+    assert!(named("/Encoding /WinAnsiEncoding", "BT /F1 12 Tf (AB) Tj ET").is_empty(), "compared");
+    assert!(named("", "BT ET").is_empty(), "never shown");
+}

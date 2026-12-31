@@ -6151,6 +6151,34 @@ fn comments_lock_take_checkmarks_hide_and_summarize() {
     assert_eq!(comment_summary("x", &[], SummarySort::Page), "Summary of Comments on x\n\nThis document has no comments.\n");
 }
 
+/// Hiding one group of comment kinds hides only those, and showing them again, or hiding all and showing all,
+/// leaves the other groups as they were.
+#[test]
+fn comment_kinds_hide_by_group() {
+    let (mut s, id) = session_with(2);
+    s.apply(id, rect_comment(1, [80.0, 80.0, 120.0, 120.0])).unwrap();
+    let drawn = |s: &Session| {
+        let doc = s.get(id).unwrap();
+        let mut r = pdfcraft_render::PageRenderer::new(doc.display.clone(), crate::live_scripts::screen_config(doc));
+        let out = r.render(pdfcraft_render::RenderRequest { page: 1, scale: 1.0, ..Default::default() });
+        let i = (((300 - 100) * out.width + 100) * 4) as usize;
+        out.rgba[i + 1] < 40
+    };
+    assert!(drawn(&s));
+    assert!(s.set_comment_group_hidden(id, "markup", true));
+    assert!(drawn(&s), "a rectangle is not text markup");
+    assert!(s.set_comment_group_hidden(id, "drawing", true));
+    assert!(!drawn(&s));
+    assert!(s.comment_group_hidden(id, "drawing") && s.comment_group_hidden(id, "markup"));
+    assert!(s.set_comment_group_hidden(id, "markup", false));
+    assert!(!drawn(&s), "showing markup leaves drawings hidden");
+    assert!(s.set_hide_comments(id, true) && s.set_hide_comments(id, false));
+    assert!(!drawn(&s), "hide all and show all keep the hidden group");
+    assert!(s.set_comment_group_hidden(id, "drawing", false));
+    assert!(drawn(&s));
+    assert!(!s.set_comment_group_hidden(id, "nonsense", true));
+}
+
 /// Replies thread by their `/IRT` reference, not `/NM`: PyMuPDF names the first comment on every
 /// page `fitz-A0`, which used to file every reply under page 1's comment. An `/IRT` to the
 /// annotation itself, or to a link (never listed as a comment), leaves it a comment of its own. Both readers (inspect on open, and the
@@ -18860,4 +18888,18 @@ fn save_as_pdfa_redraws_checkbox_marks_without_the_dingbats_font() {
     s.apply(id, Edit::ConvertPdfA { level, cmyk: None }).unwrap();
     let left = s.get(id).unwrap().pdfa_verify(level).unwrap();
     assert!(!left.iter().any(|i| i.clause == "6.2.11.4"), "{left:?}");
+}
+
+#[test]
+fn removing_white_margins_crops_to_the_text_in_one_undo_step() {
+    let (mut s, id) = session_with(2);
+    let before = s.get(id).unwrap().info.pages[0].clone();
+    let plan = s.trim_white_margins(id, &[0, 99]).unwrap();
+    assert_eq!((plan.trimmed, plan.unreadable.len()), (1, 0));
+    let d = s.get(id).unwrap();
+    assert_eq!(d.can_undo(), Some("Remove white margins"));
+    let after = &d.info.pages[0];
+    assert!(after.width < before.width && after.height < before.height, "the page shrinks to its marks");
+    assert_eq!(d.info.pages[1].width, before.width, "other pages are untouched");
+    assert_eq!(s.trim_white_margins(id, &[0]).unwrap().trimmed, 0, "a trimmed page has nothing left to trim");
 }
