@@ -16,6 +16,8 @@ Novedades:
 - **Colocar objetos:** Alinee y distribuya los objetos seleccionados, muestre una cuadrícula y ajústelos a ella, y gire una imagen con cualquier ángulo.
 - **Reconocimiento de texto:** Las páginas escaneadas también se pueden leer en portugués, neerlandés, sueco, checo y danés.
 - **Comentarios y numeración:** Oculte los comentarios por tipo y quite la numeración Bates.
+- **Páginas:** Quite los márgenes blancos y pegue texto o una imagen del portapapeles como páginas nuevas.
+- **Asistente de IA (experimental):** Está desactivado hasta que usted lo active. Pida un cambio en el PDF abierto: primero ve el resultado y luego lo acepta o lo rechaza. Funciona con su propia clave de un proveedor o con un modelo en su equipo.
 - **Atajos de teclado y ajustes:** Cambie cualquier atajo de teclado en los ajustes y guarde toda su configuración en un archivo para recuperarla tras reinstalar o en otro equipo.
 - **Aspecto más limpio:** Botones sin contorno, más espacio entre los controles y nuevos iconos de la aplicación.
 
@@ -33,6 +35,8 @@ Limitaciones conocidas: La conversión de Word, Excel y PowerPoint depende de Ti
 - **Розташування об'єктів:** Вирівнюйте й розподіляйте виділені об'єкти, вмикайте сітку з прив'язкою та повертайте зображення на будь-який кут.
 - **Розпізнавання тексту:** Скановані сторінки тепер читаються також португальською, нідерландською, шведською, чеською та данською.
 - **Коментарі й нумерація:** Ховайте коментарі за типом і прибирайте нумерацію Бейтса.
+- **Сторінки:** Прибирайте білі поля та вставляйте текст чи зображення з буфера обміну як нові сторінки.
+- **ШІ-помічник (експериментальний):** Вимкнений, доки ви його не ввімкнете. Попросіть про зміну у відкритому PDF: спершу ви бачите результат, а потім приймаєте чи відхиляєте його. Працює з вашим ключем постачальника або з моделлю на вашому комп'ютері.
 - **Клавіші й налаштування:** Змінюйте будь-яку комбінацію клавіш у налаштуваннях і зберігайте всі налаштування у файл, щоб повернути їх після перевстановлення чи на іншому комп'ютері.
 - **Чистіший вигляд:** Кнопки без обведення, більше простору між елементами й нові значки застосунку.
 
@@ -50,6 +54,8 @@ What's new:
 - **Arranging objects:** Align and distribute selected objects, show a grid and snap to it, and turn a picture by any angle.
 - **Text recognition:** Scanned pages can be read in Portuguese, Dutch, Swedish, Czech and Danish too.
 - **Comments and numbering:** Hide comments by kind, and remove Bates numbering.
+- **Pages:** Remove white margins, and paste text or a picture from the clipboard as new pages.
+- **AI assistant (experimental):** Off until you turn it on. Ask for a change in the open PDF: you see the result first, then accept or reject it. It works with your own provider key or a model on your computer.
 - **Keyboard shortcuts and settings:** Change any keyboard shortcut in the settings, and save all your settings to a file to bring them back after a reinstall or on another computer.
 - **Cleaner look:** Buttons without outlines, more room between controls and new app icons.
 
