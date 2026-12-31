@@ -67,7 +67,10 @@ foreach ($app in $Apps) {
       # an older clone of storytold/craft-i18n works too.
       if (-not (Test-Path $i18n)) { git clone https://github.com/StDenis1980/craft-i18n $i18n; if ($LASTEXITCODE -ne 0) { throw 'craft-i18n clone failed' } }
       git -C $i18n fetch https://github.com/StDenis1980/craft-i18n '+refs/heads/*:refs/remotes/tinta/*'; if ($LASTEXITCODE -ne 0) { throw 'craft-i18n fetch failed' }
-      git -C $i18n checkout --detach (Get-Content $revFile -Raw).Trim(); if ($LASTEXITCODE -ne 0) { throw 'craft-i18n checkout failed' }
+      # A pin may be a commit no branch of the fork holds (an upstream one): ask for it by its id.
+      $pin = (Get-Content $revFile -Raw).Trim()
+      git -C $i18n fetch https://github.com/StDenis1980/craft-i18n $pin; if ($LASTEXITCODE -ne 0) { throw "craft-i18n $pin fetch failed" }
+      git -C $i18n checkout --detach $pin; if ($LASTEXITCODE -ne 0) { throw 'craft-i18n checkout failed' }
       $env:CRAFT_I18N_DIR = $i18n; $env:CRAFT_I18N_REQUIRED = '1'
     }
     $dist = Join-Path $repo 'dist\release'
