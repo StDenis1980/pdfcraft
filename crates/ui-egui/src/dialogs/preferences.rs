@@ -138,6 +138,9 @@ impl AgentsPart {
             changed |= self.folder_rows(ui);
         }
         self.assistant_changed |= crate::assistant::settings_section(ui, &mut self.assistant_section, &mut self.assistant);
+        let default = craft::control::agents::default_folder(crate::agents::APP_NAME);
+        let folders = self.edited().settings.folders_with(default.as_deref());
+        super::connect::section(ui, &folders, super::connect::cli_beside_app().as_deref());
         changed
     }
 
