@@ -9,8 +9,8 @@
   -Linux     the Linux packages with their SHA256SUMS.txt
   -Commits   a file with one "<repo> <full commit sha>" line per app: the frozen commits
   -Notes     a folder with notes-<repo>.md for each app
-  -Stable    publish without the pre-release mark, so that Preview 5 offers this version by itself
-             (an update check of a finished version ignores pre-releases). The title still says Preview 6.
+  -PreRelease  mark the releases as pre-releases. Off by default (the owner's decision, 31 December 2026):
+             Preview 5 offers this version by itself only without the mark. The title still says Preview 6.
   Run it again after a failure: releases that exist with all their files are left alone.
 #>
 param(
@@ -19,7 +19,7 @@ param(
   [string] $Commits = 'C:\dev\tinta-release\preview6-commits.txt',
   [string] $Notes = 'C:\dev\tinta-release\preview6-notes',
   [string[]] $Apps = @(),
-  [switch] $Stable,
+  [switch] $PreRelease,
   [switch] $Publish
 )
 $ErrorActionPreference = 'Stop'
@@ -52,6 +52,9 @@ function Read-Sums([string] $Folder) {
   }
   $map
 }
+# The checksums are looked up by each file's full folder name.
+if (Test-Path $Windows) { $Windows = (Get-Item $Windows).FullName.TrimEnd('\', '/') }
+if (Test-Path $Linux) { $Linux = (Get-Item $Linux).FullName.TrimEnd('\', '/') }
 $sums = @{ $Windows = (Read-Sums $Windows); $Linux = (Read-Sums $Linux) }
 $shas = @{}
 if (Test-Path $Commits) {
@@ -101,7 +104,7 @@ foreach ($p in $plan) {
   Write-Output "$($p.App.Name) $($p.Tag) [$($p.State)] at $($p.Sha)"
   foreach ($f in $p.Files) { Write-Output ('    {0,9:N1} MB  {1}' -f ($f.Length / 1MB), $f.Name) }
 }
-Write-Output "Mark as pre-release: $(-not $Stable)"
+Write-Output "Mark as pre-release: $([bool] $PreRelease)"
 if ($problems.Count) {
   Write-Output ''; Write-Output "$($problems.Count) problem(s), nothing was published:"
   $problems | Select-Object -Unique | ForEach-Object { Write-Output "  - $_" }
@@ -121,14 +124,14 @@ try {
     [IO.File]::WriteAllText($list, (($lines -join "`n") + "`n"))
     if ($p.State -eq 'new') {
       $create = @('release', 'create', $p.Tag, '--repo', $repo, '--target', $p.Sha, '--title', "$($p.App.Name) $($p.App.Version) (Preview 6)", '--notes-file', $p.Note, '--draft')
-      if (-not $Stable) { $create += '--prerelease' }
+      if ($PreRelease) { $create += '--prerelease' }
       & gh @create; if ($LASTEXITCODE) { throw "$($p.App.Repo): gh release create failed" }
     }
     # A draft until every file is up, so nobody sees half a release.
     foreach ($f in @($p.Files.FullName) + $list) {
       & gh release upload $p.Tag $f --repo $repo --clobber; if ($LASTEXITCODE) { throw "$($p.App.Repo): upload of $f failed; run the script again" }
     }
-    & gh release edit $p.Tag --repo $repo --draft=false "--prerelease=$(if ($Stable) { 'false' } else { 'true' })"
+    & gh release edit $p.Tag --repo $repo --draft=false "--prerelease=$(if ($PreRelease) { 'true' } else { 'false' })"
     if ($LASTEXITCODE) { throw "$($p.App.Repo): publishing the draft failed; run the script again" }
   }
 } finally { Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue }

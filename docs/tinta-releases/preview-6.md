@@ -23,6 +23,8 @@ Novedades:
 
 Limitaciones conocidas: La conversión de Word, Excel y PowerPoint depende de Tinta Texto, Calculo y Presenta (todavía en vista previa); no hay firma con DNIe todavía.
 
+**Actualizar en Linux:** si la vista previa 5 le ofrece esta versión con los botones «Actualizar y reiniciar» (o «Update and Restart») y «Descargar», elija «Descargar» e instale el paquete como la primera vez.
+
 ## Українська
 
 **Tinta PDF — попередня версія 6.** Тестова версія: працюйте з копіями документів.
@@ -42,6 +44,8 @@ Limitaciones conocidas: La conversión de Word, Excel y PowerPoint depende de Ti
 
 Відомі обмеження: Перетворення Word, Excel і PowerPoint залежить від Tinta Texto, Calculo і Presenta (ще попередні версії); підпису DNIe поки немає.
 
+**Оновлення в Linux:** якщо попередня версія 5 пропонує цю версію з кнопками «Оновити й перезапустити» (або «Update and Restart») та «Завантажити», виберіть «Завантажити» і встановіть пакет так само, як уперше.
+
 ## English
 
 **Tinta PDF — Preview 6.** A test version: work on copies of your documents.
@@ -60,3 +64,5 @@ What's new:
 - **Cleaner look:** Buttons without outlines, more room between controls and new app icons.
 
 Known limitations: Word, Excel and PowerPoint conversion depends on Tinta Texto, Calculo and Presenta (still previews); no DNIe signing yet.
+
+**Updating on Linux:** if Preview 5 offers this version with the buttons “Update and Restart” and “Download”, choose “Download” and install the package as you did the first time.
