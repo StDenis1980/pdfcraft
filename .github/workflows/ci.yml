@@ -26,11 +26,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The shared gate doesn't check where git dependencies come from; release.yml runs the same job.
+  # The shared gate doesn't check where git dependencies come from. This is the check of
+  # craft-common-actions' git-sources workflow, called as its action so that the allowed source
+  # can be set: that workflow does not pass `allowed-prefix`, so it accepts only storytold.
+  # Tinta PDF also takes the built-in assistant (craft-assist) from StDenis1980/craft-libs at an
+  # immutable rev until storytold/craft-libs has it. The prefix covers every GitHub git source;
+  # which repositories are allowed is `[sources] allow-git` in deny.toml (`cargo deny check
+  # sources` in `cargo xtask ci`), a list of exact repositories, so a new one still fails there.
   git-sources:
+    name: git-sources / Git dependencies come from storytold
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event.action != 'labeled' || github.event.label.name == 'full-ci')
-    # Tracks @main so suite-wide CI fixes reach every app without a PR in each repository.
-    uses: storytold/craft-common-actions/.github/workflows/git-sources.yml@main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Tracks @main so suite-wide CI fixes reach every app without a PR in each repository.
+      - uses: storytold/craft-common-actions/actions/check-git-sources@main
+        with:
+          allowed-prefix: git+https://github.com/
 
   gate:
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event.action != 'labeled' || github.event.label.name == 'full-ci')
