@@ -51,6 +51,7 @@ pub mod tinta_feedback;
 pub mod tinta_reports;
 pub mod tinta_share;
 pub mod tinta_theme;
+pub mod tinta_updates;
 pub mod tinta_whats_new;
 /// Header & footer / watermark / background dialog types (tests and automation).
 pub mod marks {
@@ -512,6 +513,9 @@ pub struct PdfCraftApp {
     pub update_check_at_start: bool,
     /// Local calendar day on which an available update was last shown.
     pub(crate) last_update_prompt_day: Option<(i64, u32, u32)>,
+    /// See [`tinta_updates::download_only`].
+    #[cfg(not(target_arch = "wasm32"))]
+    download_only: bool,
     /// Optional host cleanup invoked once in `eframe::App::on_exit` (e.g. Nightly session record).
     pub at_exit: Option<Box<dyn FnOnce()>>,
     /// Preserve the normal Win32 placement if eframe saved a minimized window.

@@ -80,7 +80,10 @@ impl AppServices {
     ) -> Self {
         #[cfg(not(target_arch = "wasm32"))]
         let updater = {
-            let updater = craft::update::updater::Updater::new(crate::updates::update_app(), pdfcraft_engine::build_info::version().to_string());
+            let updater = crate::tinta_updates::with_check(craft::update::updater::Updater::new(
+                crate::updates::update_app(),
+                pdfcraft_engine::build_info::version().to_string(),
+            ));
             match update_source {
                 Some(source) => updater.with_source(source),
                 None => updater,
@@ -402,6 +405,8 @@ impl PdfCraftApp {
             reload_changed_files: true,
             update_check_at_start: true,
             last_update_prompt_day: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            download_only: false,
             at_exit: None,
             #[cfg(target_os = "windows")]
             save_window_placement: None,

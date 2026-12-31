@@ -51,7 +51,7 @@ static I18N: LazyLock<Arc<I18n>> = LazyLock::new(host_catalogs);
 /// changing another app's date format, or the process-wide catalogs used for app text.
 pub fn host_catalogs() -> Arc<I18n> {
     let offered: Vec<&str> = LANGUAGES.iter().map(|l| l.code).collect();
-    let (i18n, problems) = I18n::new(CRAFT_I18N, &offered);
+    let (i18n, problems) = I18n::new(crate::tinta_updates::with_words(CRAFT_I18N), &offered);
     for problem in problems {
         log::warn!("interface catalogs: {problem}");
     }
