@@ -88,13 +88,14 @@ $plan = foreach ($app in $Release) {
   if (-not $sha) { $problems.Add("$($app.Repo): no commit in $Commits") }
   elseif (-not (Gh-Try @('api', "repos/$Owner/$($app.Repo)/commits/$sha", '--jq', '.sha')).Ok) { $problems.Add("$($app.Repo): commit $sha is not on GitHub") }
 
-  $there = Gh-Try @('release', 'view', $tag, '--repo', "$Owner/$($app.Repo)", '--json', 'assets,isDraft', '--jq', '"\(.isDraft) \([.assets[].name] | join("|"))"')
+  $there = Gh-Try @('release', 'view', $tag, '--repo', "$Owner/$($app.Repo)", '--json', 'assets,isDraft')
   $state = 'new'
   if ($there.Ok) {
-    $isDraft, $names = $there.Out -split ' ', 2
-    $have = @($names -split '\|')
+    # Read here and not with --jq: Windows PowerShell 5.1 drops the quotes a jq text needs.
+    $release = $there.Out | ConvertFrom-Json
+    $have = @($release.assets | ForEach-Object { $_.name })
     $missing = @((@($files.Name) + 'SHA256SUMS.txt') | Where-Object { $have -notcontains $_ })
-    $state = if ($isDraft -eq 'false' -and -not $missing.Count) { 'done' } elseif ($isDraft -eq 'true') { 'resume' } else { 'other' }
+    $state = if (-not $release.isDraft -and -not $missing.Count) { 'done' } elseif ($release.isDraft) { 'resume' } else { 'other' }
     if ($state -eq 'other') { $problems.Add("$($app.Repo): release $tag exists already without $($missing -join ', ')") }
   } elseif ((Gh-Try @('api', "repos/$Owner/$($app.Repo)/git/ref/tags/$tag")).Ok) { $problems.Add("$($app.Repo): tag $tag exists without a release") }
   [pscustomobject]@{ App = $app; Tag = $tag; Files = $files; Note = $note; Sha = $sha; State = $state }
@@ -135,5 +136,19 @@ try {
     if ($LASTEXITCODE) { throw "$($p.App.Repo): publishing the draft failed; run the script again" }
   }
 } finally { Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue }
+# What GitHub now holds against the files here: names, checksums and the tagged commit.
+$wrong = New-Object System.Collections.Generic.List[string]
+foreach ($p in $plan) {
+  $repo = "$Owner/$($p.App.Repo)"
+  $got = Gh-Try @('api', "repos/$repo/releases/tags/$($p.Tag)")
+  $digest = @{}
+  if ($got.Ok) { foreach ($asset in ($got.Out | ConvertFrom-Json).assets) { $digest[$asset.name] = "$($asset.digest)" -replace '^sha256:' } }
+  foreach ($f in $p.Files) {
+    if ($digest[$f.Name] -ne $sums[$f.DirectoryName][$f.Name]) { $wrong.Add("$($p.App.Repo): $($f.Name) on GitHub differs or is missing") }
+  }
+  $at = Gh-Try @('api', "repos/$repo/commits/$($p.Tag)", '--jq', '.sha')
+  if ($at.Out.Trim() -ne $p.Sha) { $wrong.Add("$($p.App.Repo): tag $($p.Tag) is at $($at.Out), not $($p.Sha)") }
+}
+if ($wrong.Count) { Write-Output 'PUBLISHED, BUT CHECK:'; $wrong | ForEach-Object { Write-Output "  - $_" }; exit 1 }
 Write-Output 'ALL OK'
 foreach ($p in $plan) { Write-Output "https://github.com/$Owner/$($p.App.Repo)/releases/tag/$($p.Tag)" }
