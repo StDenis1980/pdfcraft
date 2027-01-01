@@ -81,8 +81,10 @@ impl PdfCraftApp {
 
         // The restart helper is scheduled before the app closes, so no update starts over unsaved work.
         let can_save = dirty.iter().all(|&i| self.saves_in_place(i));
-        match self.updater.run_with_save(&mut self.dialogs, dirty.is_empty(), can_save) {
-            Action::OpenUrl(url) => self.open_url(&url),
+        let action = self.updater.run_with_save(&mut self.dialogs, dirty.is_empty(), can_save);
+        crate::tinta_updates::download_only(&mut self.dialogs, &self.updater, update_app(), &mut self.download_only);
+        match action {
+            Action::OpenUrl(url) => self.open_url(&crate::tinta_updates::download_url(url, crate::i18n::current().code())),
             Action::Close => {
                 self.request_quit(ctx);
             }
@@ -126,7 +128,7 @@ impl PdfCraftApp {
             return;
         }
         if !self.dialogs.is_open::<UpdateCheckDialog>() {
-            self.dialogs.open(UpdateCheckDialog::new(env!("CARGO_PKG_VERSION")));
+            self.dialogs.open(crate::tinta_updates::check_dialog());
         }
         let (status, installing, message) = (self.updater.status().clone(), self.updater.is_installing(), self.updater.status_message());
         if let Some(dialog) = self.dialogs.get_mut::<UpdateCheckDialog>() {
@@ -154,7 +156,7 @@ impl PdfCraftApp {
             CheckChoice::Update => {
                 self.updater.request_install(clean);
             }
-            CheckChoice::Download => self.open_url(releases_page()),
+            CheckChoice::Download => self.open_url(&crate::tinta_updates::download_url(releases_page().to_owned(), crate::i18n::current().code())),
             CheckChoice::RestartToUpdate if clean => self.updater.restart_to_update(),
             CheckChoice::RestartToUpdate => {
                 self.updater.dismiss_status();
