@@ -18,6 +18,8 @@ Novedades:
 - **Comentarios y numeración:** Oculte los comentarios por tipo y quite la numeración Bates.
 - **Páginas:** Quite los márgenes blancos y pegue texto o una imagen del portapapeles como páginas nuevas.
 - **Asistente de IA (experimental):** Está desactivado hasta que usted lo active. Pida un cambio en el PDF abierto: primero ve el resultado y luego lo acepta o lo rechaza. Funciona con su propia clave de un proveedor o con un modelo en su equipo.
+- **Claude y Cursor:** Conecte Claude o Cursor a Tinta PDF con un botón en los ajustes, sin editar archivos a mano.
+- **Versiones nuevas:** Tinta le avisa cuando hay una versión nueva, como mucho una vez al día, y abre la página de descarga si la quiere. Nada se instala solo; puede desactivarlo en los ajustes.
 - **Atajos de teclado y ajustes:** Cambie cualquier atajo de teclado en los ajustes y guarde toda su configuración en un archivo para recuperarla tras reinstalar o en otro equipo.
 - **Aspecto más limpio:** Botones sin contorno, más espacio entre los controles y nuevos iconos de la aplicación.
 
@@ -39,6 +41,8 @@ Limitaciones conocidas: La conversión de Word, Excel y PowerPoint depende de Ti
 - **Коментарі й нумерація:** Ховайте коментарі за типом і прибирайте нумерацію Бейтса.
 - **Сторінки:** Прибирайте білі поля та вставляйте текст чи зображення з буфера обміну як нові сторінки.
 - **ШІ-помічник (експериментальний):** Вимкнений, доки ви його не ввімкнете. Попросіть про зміну у відкритому PDF: спершу ви бачите результат, а потім приймаєте чи відхиляєте його. Працює з вашим ключем постачальника або з моделлю на вашому комп'ютері.
+- **Claude і Cursor:** Під'єднуйте Claude чи Cursor до Tinta PDF кнопкою в налаштуваннях, не редагуючи файлів вручну.
+- **Нові версії:** Tinta повідомляє, коли виходить нова версія, щонайбільше раз на день, і за вашим бажанням відкриває сторінку завантаження. Саме нічого не встановлюється; це можна вимкнути в налаштуваннях.
 - **Клавіші й налаштування:** Змінюйте будь-яку комбінацію клавіш у налаштуваннях і зберігайте всі налаштування у файл, щоб повернути їх після перевстановлення чи на іншому комп'ютері.
 - **Чистіший вигляд:** Кнопки без обведення, більше простору між елементами й нові значки застосунку.
 
@@ -60,6 +64,8 @@ What's new:
 - **Comments and numbering:** Hide comments by kind, and remove Bates numbering.
 - **Pages:** Remove white margins, and paste text or a picture from the clipboard as new pages.
 - **AI assistant (experimental):** Off until you turn it on. Ask for a change in the open PDF: you see the result first, then accept or reject it. It works with your own provider key or a model on your computer.
+- **Claude and Cursor:** Connect Claude or Cursor to Tinta PDF with a button in the settings, without editing files by hand.
+- **New versions:** Tinta tells you when a new version is out, at most once a day, and opens the download page if you want it. Nothing installs by itself; you can turn this off in the settings.
 - **Keyboard shortcuts and settings:** Change any keyboard shortcut in the settings, and save all your settings to a file to bring them back after a reinstall or on another computer.
 - **Cleaner look:** Buttons without outlines, more room between controls and new app icons.
 
