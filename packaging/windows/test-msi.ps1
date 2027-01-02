@@ -394,7 +394,7 @@ foreach ($model in @('text-detection.onnx', 'text-recognition.onnx')) {
 }
 $rm = Read-Row 'SELECT `Dialog` FROM `Dialog` WHERE `Dialog` = ''MsiRMFilesInUse''' 1
 Assert-Equal $rm[0] 'MsiRMFilesInUse' 'Files-in-use dialog'
-# "Combine files in PdfCraft" (#585) on PDFs and on the image menu's pictures. Each verb sits in
+# "Combine files in Tinta PDF" (upstream #585) on PDFs and on the image menu's pictures. Each verb sits in
 # its menu's own component, so it follows INSTALLPDFCONTEXTMENU / INSTALLIMAGECONTEXTMENU, is kept or
 # left out with that menu on update and is removed on uninstall. One process per selected file
 # (Document), each handing its file to the first: --combine "%1". The order in which those processes
@@ -404,11 +404,11 @@ foreach ($ext in @('png', 'jpg', 'jpeg', 'tif', 'tiff', 'gif', 'bmp', 'jp2', 'j2
 foreach ($pair in $combineVerbs) {
   $ext = $pair[0]
   $component = $pair[1]
-  $key = 'Software\Classes\SystemFileAssociations\.' + $ext + '\shell\PdfCraft.Combine'
+  $key = 'Software\Classes\SystemFileAssociations\.' + $ext + '\shell\TintaPDF.Combine'
   $menu = Read-Row ('SELECT `Value`, `Component_`, `Root` FROM `Registry` WHERE `Key` = ''' + $key + ''' AND `Name` IS NULL') 3
-  Assert-Equal $menu[0] 'Combine files in PdfCraft' "$ext Combine label"
+  Assert-Equal $menu[0] 'Combine files in Tinta PDF' "$ext Combine label"
   Assert-Equal $menu[1] $component "$ext Combine component"
-  Assert-Equal $menu[2] '-1' "$ext Combine context-sensitive root"
+  Assert-Equal $menu[2] '2' "$ext Combine HKLM root"
   $selection = Read-Row ('SELECT `Value`, `Component_` FROM `Registry` WHERE `Key` = ''' + $key + ''' AND `Name` = ''MultiSelectModel''') 2
   Assert-Equal $selection[0] 'Document' "$ext Combine selection"
   Assert-Equal $selection[1] $component "$ext Combine selection component"

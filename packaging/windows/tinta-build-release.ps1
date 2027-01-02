@@ -25,7 +25,7 @@
 param(
   [Parameter(Mandatory = $true)] [string] $Tag,
   [string] $DevDir = 'C:\dev',
-  [string[]] $Apps = @('pdfcraft', 'wordcraft', 'gridcraft', 'deckcraft', 'ibercorreo'),
+  [string[]] $Apps = @('pdfcraft', 'wordcraft', 'gridcraft', 'deckcraft', 'ibercorreo', 'tintapartitura'),
   # craft-fonts checkout (Japanese UI fallback + OFL notices); pdfcraft expects it for every release.
   [string] $FontsDir = 'C:\dev\craft-fonts',
   [switch] $SkipPull
@@ -67,7 +67,10 @@ foreach ($app in $Apps) {
       # an older clone of storytold/craft-i18n works too.
       if (-not (Test-Path $i18n)) { git clone https://github.com/StDenis1980/craft-i18n $i18n; if ($LASTEXITCODE -ne 0) { throw 'craft-i18n clone failed' } }
       git -C $i18n fetch https://github.com/StDenis1980/craft-i18n '+refs/heads/*:refs/remotes/tinta/*'; if ($LASTEXITCODE -ne 0) { throw 'craft-i18n fetch failed' }
-      git -C $i18n checkout --detach (Get-Content $revFile -Raw).Trim(); if ($LASTEXITCODE -ne 0) { throw 'craft-i18n checkout failed' }
+      # A pin may be a commit no branch of the fork holds (an upstream one): ask for it by its id.
+      $pin = (Get-Content $revFile -Raw).Trim()
+      git -C $i18n fetch https://github.com/StDenis1980/craft-i18n $pin; if ($LASTEXITCODE -ne 0) { throw "craft-i18n $pin fetch failed" }
+      git -C $i18n checkout --detach $pin; if ($LASTEXITCODE -ne 0) { throw 'craft-i18n checkout failed' }
       $env:CRAFT_I18N_DIR = $i18n; $env:CRAFT_I18N_REQUIRED = '1'
     }
     $dist = Join-Path $repo 'dist\release'
@@ -106,8 +109,8 @@ $sums | Set-Content -Encoding ascii (Join-Path $Out 'SHA256SUMS.txt')
 Write-Output ''
 Get-Content (Join-Path $Out 'SHA256SUMS.txt')
 Write-Output ''
-Write-Output 'Publish (pre-release, one per fork), after checking the installers:'
+Write-Output 'Publish (pre-release, one per fork), after checking the installers (Preview 6: tinta-publish-p6.ps1 does it):'
 foreach ($app in $Apps) {
-  $files = (Get-ChildItem $Out -File | Where-Object { $_.Name -like "*$((@{pdfcraft='tinta-pdf';wordcraft='tinta-texto';gridcraft='tinta-calculo';deckcraft='tinta-presenta';ibercorreo='tinta-correo'})[$app])*" } | ForEach-Object { "`"$($_.FullName)`"" }) -join ' '
+  $files = (Get-ChildItem $Out -File | Where-Object { $_.Name -like "*$((@{pdfcraft='tinta-pdf';wordcraft='tinta-texto';gridcraft='tinta-calculo';deckcraft='tinta-presenta';ibercorreo='tinta-correo';tintapartitura='tinta-partitura'})[$app])*" } | ForEach-Object { "`"$($_.FullName)`"" }) -join ' '
   Write-Output "gh release create $Tag --repo StDenis1980/$app --prerelease --title `"$Tag`" --notes-file notes-$app.md $files `"$(Join-Path $Out 'SHA256SUMS.txt')`""
 }
